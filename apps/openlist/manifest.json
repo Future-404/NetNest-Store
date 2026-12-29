@@ -1,0 +1,230 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "openlist",
+    "name": "OpenList",
+    "version": "latest",
+    "author": "OpenListTeam",
+    "category": "实用工具",
+    "description": "开源多存储文件列表与统一挂载工具，支持本地文件、WebDAV、S3 与主流网盘聚合浏览及在线预览",
+    "details": "OpenList 是由社区维护的开源多存储文件列表程序，支持统一挂载本机目录、WebDAV、对象存储及数十种主流云盘，并提供文档、图片、音视频在线预览与 WebDAV 聚合访问。采用 Go 单二进制内置 SQLite 与完整前端界面，在手机端轻量低内存运行。首次启动打开页面将自动进入初始化向导设置管理员账号与密码，如后续忘记密码可在本页使用「重置管理员密码」快捷操作。",
+    "highlights": [
+      "统一聚合本地存储、WebDAV、S3 与数十种主流网盘资源",
+      "支持文档、图片、音视频在线预览与本机 WebDAV 服务输出",
+      "Go 原生单二进制内置 SQLite 与前端界面，免依赖低内存常驻",
+      "内置管理员密码重置快捷操作，完整配置与挂载数据支持一键备份"
+    ],
+    "icon": "openlist.png",
+    "project_url": "https://github.com/OpenListTeam/OpenList",
+    "tags": ["Storage", "WebDAV", "FileManager", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "OpenListTeam/OpenList"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=openlist-linux-{arch}.tar.gz",
+          "exclude=musl,android,lite",
+          "binary=openlist"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f data/config.json ] || cat <<'EOF' > data/config.json\n{\n  \"scheme\": {\n    \"address\": \"127.0.0.1\",\n    \"http_port\": 5244,\n    \"https_port\": -1\n  },\n  \"token_expires_in\": 48,\n  \"max_concurrency\": 64,\n  \"log\": {\n    \"enable\": false\n  },\n  \"mcp\": {\n    \"enable\": false\n  }\n}\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=openlist-linux-{arch}.tar.gz",
+          "exclude=musl,android,lite",
+          "binary=openlist"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./openlist server",
+    "work_dir": "{APPS_DIR}/openlist",
+    "env": {
+      "TZ": "Asia/Shanghai"
+    },
+    "ports": [5244],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:5244/ping",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:5244/",
+    "auto_open_webview": true,
+    "theme_color": "#0EA5E9"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 Web 界面与 WebDAV 监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 5244,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "scheme.http_port"
+        }
+      },
+      {
+        "key": "token_expires_in",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "登录令牌有效期（小时）",
+        "description": "后台管理登录状态保持有效的小时数",
+        "type": "number",
+        "default": 48,
+        "min": 1,
+        "max": 8760,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "token_expires_in"
+        }
+      },
+      {
+        "key": "log_enable",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "写入日志文件",
+        "description": "将运行日志写入 data/log 目录，手机端默认关闭以节省存储空间",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "log.enable"
+        }
+      },
+      {
+        "key": "max_concurrency",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "最大并发连接数",
+        "description": "限制同时处理的网盘与下载请求并发数量",
+        "type": "number",
+        "default": 64,
+        "min": 1,
+        "max": 512,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "max_concurrency"
+        }
+      },
+      {
+        "key": "mcp_enable",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "启用 MCP 服务",
+        "description": "开启本机 Model Context Protocol 接口，便于本地 AI 工具访问文件列表",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "mcp.enable"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 data/config.json 为默认配置，已挂载的存储与账号数据库（data/data.db）不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 OpenList 的配置文件 data/config.json 为默认值，已挂载的存储与用户数据（data.db）不会被删除。",
+        "reset_files": ["data/config.json"],
+        "values": {
+          "port": 5244,
+          "token_expires_in": 48,
+          "log_enable": false,
+          "max_concurrency": 64,
+          "mcp_enable": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": "data/config.json", "format": "json", "path": "scheme.address" },
+            "value": "127.0.0.1"
+          },
+          {
+            "target": { "file": "data/config.json", "format": "json", "path": "scheme.https_port" },
+            "value": -1
+          },
+          {
+            "target": { "file": "data/config.json", "format": "json", "path": "database.type" },
+            "value": "sqlite3"
+          },
+          {
+            "target": { "file": "data/config.json", "format": "json", "path": "database.db_file" },
+            "value": "data/data.db"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "reset_admin_password",
+        "label": "重置管理员密码",
+        "description": "忘记管理员密码时直接设置新密码（需先在网页端完成首次初始化）",
+        "icon": "key",
+        "style": "outlined",
+        "advanced": false,
+        "prompt_fields": [
+          {
+            "key": "password",
+            "label": "新管理员密码",
+            "type": "password",
+            "placeholder": "请输入新密码"
+          }
+        ],
+        "kind": "exec",
+        "command": "./openlist admin set \"$NETNEST_ARG_PASSWORD\""
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data"
+    ]
+  }
+}

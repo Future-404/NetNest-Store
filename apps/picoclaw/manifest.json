@@ -1,0 +1,231 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "picoclaw",
+    "name": "PicoClaw",
+    "version": "latest",
+    "author": "Sipeed",
+    "category": "AIBOX",
+    "description": "Sipeed 开源超轻量 Go 原生个人 AI 助手，极低内存秒级启动，内置 WebUI 控制面板与多渠道 Gateway",
+    "details": "PicoClaw 是由 Sipeed 开源的超轻量个人 AI 助手与多渠道 Agent 网关，采用纯 Go 原生编译，内存占用极低且毫秒级启动，无需额外安装 Node.js 或 Python 运行时。内置开箱即用的 WebUI Launcher 控制台（默认端口 18800，仅监听本机回环地址），首次打开按页面向导设置控制台密码后，即可可视化配置大模型 Provider、MCP 服务、多消息渠道与定时任务，并一键启停内置 Gateway（默认端口 18790）。所有配置、凭据、认证数据库与工作区均保存在应用 data 目录内，支持一键备份与迁移。",
+    "highlights": [
+      "Go 原生预编译双二进制部署，极低内存占用与毫秒级启动，免额外运行时",
+      "内置 WebUI Launcher 控制台，可视化管理大模型、MCP 工具、技能与多渠道 Gateway",
+      "默认启用工作区路径隔离限制与本机回环监听，兼顾移动端易用与安全",
+      "所有配置、认证数据与工作区集中存储在 data 目录，支持一键备份迁移"
+    ],
+    "icon": "picoclaw.png",
+    "project_url": "https://github.com/sipeed/picoclaw",
+    "tags": ["AI", "Agent", "Assistant", "Gateway", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "sipeed/picoclaw"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=picoclaw_Linux_arm64.tar.gz",
+          "asset_amd64=picoclaw_Linux_x86_64.tar.gz",
+          "binary=picoclaw-launcher",
+          "overwrite_files=picoclaw"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f data/config.json ] || PICOCLAW_HOME=\"$PWD/data\" ./picoclaw onboard\n[ -f data/launcher-config.json ] || cat <<'EOF' > data/launcher-config.json\n{\n  \"port\": 18800,\n  \"public\": false,\n  \"allow_localhost_bypass\": true\n}\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=picoclaw_Linux_arm64.tar.gz",
+          "asset_amd64=picoclaw_Linux_x86_64.tar.gz",
+          "binary=picoclaw-launcher",
+          "overwrite_files=picoclaw"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./picoclaw-launcher -console -no-browser -host 127.0.0.1 ./data/config.json",
+    "work_dir": "{APPS_DIR}/picoclaw",
+    "env": {
+      "PICOCLAW_HOME": "/root/apps/picoclaw/data",
+      "PICOCLAW_LAUNCHER_HOST": "127.0.0.1",
+      "LANG": "zh_CN.UTF-8"
+    },
+    "ports": [18800],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:18800/",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:18800/",
+    "auto_open_webview": true,
+    "theme_color": "#1D4E89"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "WebUI 控制台端口",
+        "description": "本机 WebUI Launcher 控制面板监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 18800,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "data/launcher-config.json",
+          "format": "json",
+          "path": "port"
+        }
+      },
+      {
+        "key": "gateway_port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "内置 Gateway 端口",
+        "description": "PicoClaw 后台 Gateway 服务监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 18790,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "gateway.port"
+        }
+      },
+      {
+        "key": "restrict_to_workspace",
+        "group": "Agent 安全",
+        "advanced": false,
+        "label": "限制文件操作在工作区内",
+        "description": "开启后 Agent 的文件读写工具仅能访问工作区目录，降低误操作风险",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "agents.defaults.restrict_to_workspace"
+        }
+      },
+      {
+        "key": "max_tool_iterations",
+        "group": "Agent 参数",
+        "advanced": true,
+        "label": "单轮最大工具调用次数",
+        "description": "限制单次对话中 Agent 连续调用工具的最大轮数，防止死循环消耗额度",
+        "type": "number",
+        "default": 50,
+        "min": 1,
+        "max": 500,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "agents.defaults.max_tool_iterations"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制 Launcher 与 Gateway 输出的日志详细程度",
+        "type": "select",
+        "default": "warn",
+        "options": [
+          { "value": "debug", "label": "DEBUG (详细调试)" },
+          { "value": "info", "label": "INFO (常规信息)" },
+          { "value": "warn", "label": "WARN (仅警告与错误)" },
+          { "value": "error", "label": "ERROR (仅错误)" }
+        ],
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "gateway.log_level"
+        }
+      },
+      {
+        "key": "hot_reload",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "Gateway 配置热重载",
+        "description": "开启后修改 config.json 时自动热重载 Gateway 运行配置",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "data/config.json",
+          "format": "json",
+          "path": "gateway.hot_reload"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "恢复控制台端口（18800）、Gateway 端口（18790）与运行参数默认值，已配置的模型密钥、渠道、控制台密码与工作区不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 PicoClaw 的端口与基础运行参数为默认值，已配置的模型 API 密钥、控制台密码与 workspace 数据不会被删除。",
+        "reset_files": ["data/launcher-config.json"],
+        "values": {
+          "port": 18800,
+          "gateway_port": 18790,
+          "restrict_to_workspace": true,
+          "max_tool_iterations": 50,
+          "log_level": "warn",
+          "hot_reload": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": "data/launcher-config.json", "format": "json", "path": "public" },
+            "value": false
+          },
+          {
+            "target": { "file": "data/launcher-config.json", "format": "json", "path": "allow_localhost_bypass" },
+            "value": true
+          },
+          {
+            "target": { "file": "data/config.json", "format": "json", "path": "gateway.host" },
+            "value": "127.0.0.1"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data"
+    ]
+  }
+}

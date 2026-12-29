@@ -1,0 +1,186 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "dsh",
+    "name": "DeepSeek Harness",
+    "version": "latest",
+    "author": "DeepSeek-AI",
+    "category": "AIBOX",
+    "description": "DeepSeek 官方开源模块化 AI Agent 平台（Everything is a Plugin），内置 Web UI 与多模型插件生态",
+    "details": "DeepSeek Harness（dsh）是 DeepSeek AI 官方开源的模块化智能体平台，基于 Cordis 插件化架构构建，将工具调用、工作区文件操作、终端执行、子智能体协作与模型路由统一为可组合插件。内置现代化 Web UI（默认端口 3080，仅监听本机回环地址），通过官方 Cordis 插件补丁自动完成本机回环会话鉴权，点击即可直接进入交互界面，并可在 Web UI 的 Settings → Models 中自由配置 DeepSeek 官方或兼容模型接口。首次安装若容器内 Node.js 低于 24.9.0 将自动无损升级至 Node.js 24 LTS，所有配置、会话记录与工作区均保存在应用目录内，支持一键备份与迁移。",
+    "highlights": [
+      "DeepSeek 官方开源，基于 Cordis 全插件化智能体架构（Everything is a Plugin）",
+      "内置 Web UI 控制台，支持工作区编码、终端工具、子智能体与计划模式协作",
+      "支持在配置页预填 DEEPSEEK_API_KEY 或在 Web UI 内灵活接入多模型与自定义工作区",
+      "首次安装自动升级至 Node.js 24 LTS，支持自定义堆内存上限与数据一键备份迁移"
+    ],
+    "icon": "dsh.png",
+    "project_url": "https://github.com/deepseek-ai/deepseek-harness",
+    "tags": ["AI", "Agent", "DeepSeek", "Coding", "NodeJS"]
+  },
+  "runtime": {
+    "type": "nodejs",
+    "version_req": ">=24.9.0",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "npm",
+    "repo": "@deepseek-ai/dsh"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data/dsh", "{WORK_DIR}/data/agents", "{WORK_DIR}/workspace"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-dsh\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["@deepseek-ai/dsh@latest", "--no-audit", "--no-fund"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f memory.conf ] || printf '1024\\n' > memory.conf\n[ -f .env ] || cat <<'EOF' > .env\nDSH_PORT=3080\nDSH_WORKSPACE_DIR=\nDEEPSEEK_API_KEY=\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-dsh\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["@deepseek-ai/dsh@latest", "--no-audit", "--no-fund"]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "APP_DIR=\"$PWD\"; set -a; [ -f \"$APP_DIR/.env\" ] && . \"$APP_DIR/.env\"; set +a; export DSH_HOME=\"${DSH_HOME:-$APP_DIR/data/dsh}\"; export DSH_AGENTS_HOME=\"${DSH_AGENTS_HOME:-$APP_DIR/data/agents}\"; mkdir -p \"$DSH_HOME\" \"$DSH_AGENTS_HOME\" \"$APP_DIR/workspace\"; cat <<'NETNEST_DSH_AUTH_EOF' > \"$APP_DIR/netnest-loopback-auth.mjs\"\nexport const name = 'netnest-loopback-auth'\nexport const inject = ['connection']\nconst getHeader = (h, k) => !h ? undefined : typeof h.get === 'function' ? (h.get(k) ?? undefined) : (typeof h[k] === 'string' ? h[k] : typeof h[k.toLowerCase()] === 'string' ? h[k.toLowerCase()] : undefined)\nconst isLoopback = (host) => { if (!host) return false; try { const h = new URL('http://' + host).hostname.toLowerCase(); return h === '127.0.0.1' || h === 'localhost' || h === '[::1]' || h === '::1' } catch { return false } }\nexport function apply(ctx) {\n  const conn = ctx.connection\n  const orig = conn.authorizeIndex.bind(conn)\n  const wrapped = (req, res) => {\n    try {\n      const u = new URL(req?.url ?? '/', 'http://dsh.invalid')\n      if (req?.method === 'GET' && (u.pathname === '/' || u.pathname === '/index.html') && !u.searchParams.has('token') && isLoopback(getHeader(req?.headers, 'host')) && getHeader(req?.headers, 'sec-fetch-site') !== 'cross-site') {\n        let st = null, hd = null, bd\n        if (orig(req, { writeHead(s, h) { st = s; hd = h }, end(b) { bd = b } })) return true\n        if (st === 401) {\n          const tk = new URL(conn.authenticatedUrl('http://127.0.0.1/')).searchParams.get('token')\n          if (tk) return orig({ method: 'GET', url: '/?token=' + encodeURIComponent(tk), headers: req.headers }, res)\n        }\n        if (st !== null) res.writeHead(st, hd)\n        res.end(bd)\n        return false\n      }\n    } catch {}\n    return orig(req, res)\n  }\n  ctx.effect(() => {\n    conn.authorizeIndex = wrapped\n    return () => { if (conn.authorizeIndex === wrapped) delete conn.authorizeIndex }\n  })\n}\nNETNEST_DSH_AUTH_EOF\nprintf -- \"- insert:\\n    - id: netnest-loopback-auth\\n      name: '%s/netnest-loopback-auth.mjs'\\n\" \"$APP_DIR\" > \"$APP_DIR/netnest-loopback.patch.yml\"; if [ -n \"$DSH_WORKSPACE_DIR\" ] && [ -d \"$DSH_WORKSPACE_DIR\" ]; then cd \"$DSH_WORKSPACE_DIR\"; else cd \"$APP_DIR/workspace\"; fi; exec node \"$APP_DIR/node_modules/@deepseek-ai/dsh/lib/bin.js\" --profile web --patch \"$APP_DIR/netnest-loopback.patch.yml\" --host 127.0.0.1 --port \"${DSH_PORT:-${PORT:-3080}}\" --no-open",
+    "work_dir": "{APPS_DIR}/dsh",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "3080",
+      "NODE_EXTRA_CA_CERTS": "/etc/ssl/certs/ca-certificates.crt"
+    },
+    "ports": [3080],
+    "health_check": {
+      "type": "tcp",
+      "port": 3080,
+      "timeout_seconds": 120,
+      "retry_interval_ms": 800
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:3080/",
+    "auto_open_webview": true,
+    "theme_color": "#4D6BFE"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 Web UI 访问端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 3080,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "DSH_PORT"
+        }
+      },
+      {
+        "key": "deepseek_api_key",
+        "group": "模型凭据",
+        "advanced": false,
+        "label": "DeepSeek API Key",
+        "description": "可选，预填 DeepSeek 官方 API 密钥供默认模型路由直接使用，也可在 Web UI 的 Settings → Models 中配置",
+        "type": "password",
+        "default": "",
+        "placeholder": "可选，sk-...（也可在 Web UI 内配置）",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "DEEPSEEK_API_KEY"
+        }
+      },
+      {
+        "key": "workspace_dir",
+        "group": "工作区",
+        "advanced": false,
+        "label": "默认工作目录",
+        "description": "指定启动时的默认项目工作路径，留空则使用应用内置 workspace 目录",
+        "type": "string",
+        "default": "",
+        "placeholder": "留空使用默认工作区",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "DSH_WORKSPACE_DIR"
+        }
+      },
+      {
+        "key": "memory_limit_mb",
+        "group": "性能与维护",
+        "advanced": true,
+        "label": "Node.js 内存上限 (MB)",
+        "description": "限制最大堆内存（单位 MB，填 0 表示不限制），降低低内存设备闪退风险",
+        "type": "number",
+        "default": 1024,
+        "min": 0,
+        "max": 8192,
+        "target": {
+          "file": "memory.conf",
+          "format": "text"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置端口、环境变量与内存上限为默认值，已保存的会话记录与工作区文件不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 DeepSeek Harness 的启动参数（.env 与 memory.conf）为默认值，data 中的会话配置与 workspace 工作区文件不会丢失。",
+        "reset_files": [".env", "memory.conf"],
+        "values": {
+          "port": 3080,
+          "deepseek_api_key": "",
+          "workspace_dir": "",
+          "memory_limit_mb": 1024
+        }
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "data",
+      "workspace",
+      "memory.conf"
+    ]
+  }
+}

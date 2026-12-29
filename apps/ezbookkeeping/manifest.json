@@ -1,0 +1,296 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "ezbookkeeping",
+    "name": "ezBookkeeping",
+    "version": "latest",
+    "author": "mayswind",
+    "category": "实用工具",
+    "description": "轻量现代的开源个人记账与财务管理应用（内置移动端界面与 SQLite，支持多币种与账单导入导出）",
+    "details": "ezBookkeeping 是一款功能强大且易于上手的开源自托管个人记账应用，支持多账户、多币种、分类统计、定时记账、交易图片附件以及 CSV/OFX 等多种格式账单导入导出。采用 Go 二进制并内置专为手机设计的触屏 Web 界面与 SQLite 数据库，开箱即用且完全离线保存账本。首次打开页面注册本机账号即可开始记账，所有账单数据库与图片附件均保存在 data 与 storage 目录中。",
+    "highlights": [
+      "专为移动端优化的触屏记账界面，同时兼容桌面视图与深色模式",
+      "支持多账户、多币种汇率、预算图表与周期定时自动记账",
+      "内置 SQLite 本地存储，支持账单图片附件与多格式账单导入导出",
+      "Go 原生二进制轻量运行，账本数据与凭证支持一键备份迁移"
+    ],
+    "icon": "ezbookkeeping.png",
+    "project_url": "https://github.com/mayswind/ezbookkeeping",
+    "tags": ["Finance", "Bookkeeping", "Budget", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "mayswind/ezbookkeeping"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=ezbookkeeping-*-linux-{arch}.tar.gz",
+          "binary=ezbookkeeping",
+          "overwrite_dirs=public,templates"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": [
+          "{WORK_DIR}/data",
+          "{WORK_DIR}/storage",
+          "{WORK_DIR}/log"
+        ]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nEBK_SERVER_HTTP_ADDR=127.0.0.1\nEBK_SERVER_HTTP_PORT=8080\nEBK_SERVER_DOMAIN=127.0.0.1\nEBK_DATABASE_TYPE=sqlite3\nEBK_DATABASE_DB_PATH=data/ezbookkeeping.db\nEBK_STORAGE_LOCAL_FILESYSTEM_PATH=storage/\nEBK_LOG_MODE=console\nEBK_LOG_LEVEL=info\nEBK_USER_ENABLE_REGISTER=true\nEBK_DATA_ENABLE_EXPORT=true\nEBK_DATA_ENABLE_IMPORT=true\nEBK_SERVER_ENABLE_GZIP=false\nEBK_MCP_ENABLE_MCP=false\nEBK_SECURITY_SECRET_KEY=\nTZ=Asia/Shanghai\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=ezbookkeeping-*-linux-{arch}.tar.gz",
+          "binary=ezbookkeeping",
+          "overwrite_dirs=public,templates"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./ezbookkeeping server run",
+    "work_dir": "{APPS_DIR}/ezbookkeeping",
+    "env": {
+      "EBK_SERVER_HTTP_ADDR": "127.0.0.1",
+      "EBK_SERVER_HTTP_PORT": "8080",
+      "EBK_SERVER_DOMAIN": "127.0.0.1",
+      "EBK_DATABASE_TYPE": "sqlite3",
+      "EBK_DATABASE_DB_PATH": "data/ezbookkeeping.db",
+      "EBK_STORAGE_LOCAL_FILESYSTEM_PATH": "storage/",
+      "EBK_LOG_MODE": "console",
+      "TZ": "Asia/Shanghai"
+    },
+    "ports": [8080],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:8080/healthz.json",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:8080/",
+    "auto_open_webview": true,
+    "theme_color": "#C67E48"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 Web 记账界面监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 8080,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_SERVER_HTTP_PORT"
+        }
+      },
+      {
+        "key": "tz",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "时区设置",
+        "description": "影响定时记账与账单统计所使用的本地时区",
+        "type": "string",
+        "default": "Asia/Shanghai",
+        "placeholder": "Asia/Shanghai",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "TZ"
+        }
+      },
+      {
+        "key": "enable_register",
+        "group": "账号与数据",
+        "advanced": false,
+        "label": "允许注册新账号",
+        "description": "首次使用需开启以创建本机账号，注册完成后可按需关闭",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_USER_ENABLE_REGISTER"
+        }
+      },
+      {
+        "key": "enable_export",
+        "group": "账号与数据",
+        "advanced": false,
+        "label": "允许导出账单数据",
+        "description": "开启后支持在网页端导出 CSV / TSV 账单备份文件",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_DATA_ENABLE_EXPORT"
+        }
+      },
+      {
+        "key": "enable_import",
+        "group": "账号与数据",
+        "advanced": false,
+        "label": "允许导入账单数据",
+        "description": "开启后支持从微信、支付宝、CSV、OFX 等账单导入交易记录",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_DATA_ENABLE_IMPORT"
+        }
+      },
+      {
+        "key": "enable_gzip",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "启用 GZip 压缩",
+        "description": "对 HTTP 响应启用 GZip 压缩，本机回环访问默认关闭即可",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_SERVER_ENABLE_GZIP"
+        }
+      },
+      {
+        "key": "enable_mcp",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "启用 MCP 服务",
+        "description": "开启本机 Model Context Protocol 接口，便于本地 AI 工具查询账单",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_MCP_ENABLE_MCP"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制服务日志输出详细程度，排查问题时可切换为 debug",
+        "type": "select",
+        "default": "info",
+        "options": [
+          { "value": "info", "label": "info" },
+          { "value": "debug", "label": "debug" },
+          { "value": "warn", "label": "warn" },
+          { "value": "error", "label": "error" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_LOG_LEVEL"
+        }
+      },
+      {
+        "key": "secret_key",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "会话签名密钥",
+        "description": "用于签发登录令牌的自定义密钥，留空则使用默认密钥；修改后需重新登录",
+        "type": "password",
+        "default": "",
+        "placeholder": "留空使用默认密钥",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "EBK_SECURITY_SECRET_KEY"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 运行配置为默认值，data 与 storage 中的账本和附件不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 ezBookkeeping 的运行配置为默认值，data 目录中的账本数据库与 storage 中的交易图片不会被删除。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 8080,
+          "tz": "Asia/Shanghai",
+          "enable_register": true,
+          "enable_export": true,
+          "enable_import": true,
+          "enable_gzip": false,
+          "enable_mcp": false,
+          "log_level": "info",
+          "secret_key": ""
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "EBK_SERVER_HTTP_ADDR" },
+            "value": "127.0.0.1"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "EBK_SERVER_DOMAIN" },
+            "value": "127.0.0.1"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "EBK_DATABASE_TYPE" },
+            "value": "sqlite3"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "EBK_DATABASE_DB_PATH" },
+            "value": "data/ezbookkeeping.db"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "EBK_STORAGE_LOCAL_FILESYSTEM_PATH" },
+            "value": "storage/"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "EBK_LOG_MODE" },
+            "value": "console"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "data",
+      "storage",
+      "conf/ezbookkeeping.ini"
+    ]
+  }
+}

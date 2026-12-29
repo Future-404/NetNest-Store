@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "yarr",
+    "name": "yarr",
+    "version": "latest",
+    "author": "nkanaev",
+    "category": "实用工具",
+    "description": "极简轻量开源 RSS / Atom 订阅阅读器，内置 SQLite 与清爽阅读界面（单二进制开箱即用）",
+    "details": "yarr（yet another rss reader）是一款极简轻量的开源 Web RSS / Atom 信息聚合阅读器，采用 Go 静态单二进制并内置 SQLite 数据库与三栏式阅读界面，无需部署额外数据库或运行时即可在手机端流畅运行。支持 OPML 订阅导入导出、分组整理、全文抓取、关键词过滤、收藏标星以及浅色/深色/护眼主题切换。所有订阅源与文章均保存在 data/storage.db 中，支持一键备份与迁移。",
+    "highlights": [
+      "Go 静态单二进制内置 SQLite，零依赖秒级启动且极低内存占用",
+      "清爽专注的 RSS / Atom 阅读界面，支持浅色、深色与护眼主题",
+      "支持 OPML 一键导入导出、分组管理、文章收藏与全文抓取",
+      "订阅与文章数据集中存储在 data 目录，支持一键备份恢复"
+    ],
+    "icon": "yarr.png",
+    "project_url": "https://github.com/nkanaev/yarr",
+    "tags": ["RSS", "Reader", "Feed", "Tools", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "nkanaev/yarr"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=yarr_linux_arm64.zip",
+          "asset_amd64=yarr_linux_amd64.zip",
+          "exclude=gui,darwin,windows,armv7",
+          "binary=yarr"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nPORT=7070\nTZ=Asia/Shanghai\nGOGC=100\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=yarr_linux_arm64.zip",
+          "asset_amd64=yarr_linux_amd64.zip",
+          "exclude=gui,darwin,windows,armv7",
+          "binary=yarr"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./yarr -addr 127.0.0.1:${PORT:-7070} -db ./data/storage.db",
+    "work_dir": "{APPS_DIR}/yarr",
+    "env": {
+      "PORT": "7070",
+      "TZ": "Asia/Shanghai"
+    },
+    "ports": [7070],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:7070/",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:7070/",
+    "auto_open_webview": true,
+    "theme_color": "#212529"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "yarr 本机 Web 阅读界面监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 7070,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PORT"
+        }
+      },
+      {
+        "key": "tz",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "时区设置",
+        "description": "影响订阅刷新日志与文章时间展示所使用的时间时区",
+        "type": "string",
+        "default": "Asia/Shanghai",
+        "placeholder": "Asia/Shanghai",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "TZ"
+        }
+      },
+      {
+        "key": "gogc",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "内存回收策略 (GOGC)",
+        "description": "降低 GOGC 数值可减少手机端内存峰值占用",
+        "type": "select",
+        "default": "100",
+        "options": [
+          { "value": "100", "label": "标准模式 (100)" },
+          { "value": "50", "label": "低内存模式 (50)" },
+          { "value": "25", "label": "极致省内存 (25)" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "GOGC"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 运行参数为默认值，data 目录中的订阅源与文章数据库不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 yarr 的运行参数为默认值，data 目录中的订阅与文章数据库不会被删除。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 7070,
+          "tz": "Asia/Shanghai",
+          "gogc": "100"
+        }
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data",
+      ".env"
+    ]
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "memos",
+    "name": "Memos",
+    "version": "latest",
+    "author": "usememos",
+    "category": "实用工具",
+    "description": "轻量隐私优先的开源碎片笔记与个人时间线服务（Go 单二进制内置 SQLite，开箱即用）",
+    "details": "Memos 是一款开源、轻量且注重隐私的自托管碎片笔记与个人时间线应用，支持 Markdown 书写、标签分类、全文检索、附件上传与双链整理。采用 Go 单二进制并内置 SQLite 数据库与完整现代 Web 界面，无需额外运行环境即可在手机端秒级启动。首次打开页面创建管理员账号即可开始记录，所有笔记与上传文件均完整保存在本机 data 目录中。",
+    "highlights": [
+      "支持 Markdown 碎片记录、标签归档、全文检索与媒体附件",
+      "Go 原生单二进制内置 SQLite 与 Web 界面，极速启动低内存占用",
+      "数据完全存储在本地 data 目录，隐私可控且支持一键备份迁移",
+      "适配移动端触屏浏览器体验，随时随地记录灵感与待办"
+    ],
+    "icon": "memos.png",
+    "project_url": "https://github.com/usememos/memos",
+    "tags": ["Notes", "Markdown", "Knowledge", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "usememos/memos"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=memos_*_linux_{arch}.tar.gz",
+          "binary=memos"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nMEMOS_ADDR=127.0.0.1\nMEMOS_PORT=5230\nMEMOS_DATA=./data\nMEMOS_DRIVER=sqlite\nMEMOS_LOG_LEVEL=info\nMEMOS_RATE_LIMIT=true\nMEMOS_DEMO=false\nTZ=Asia/Shanghai\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=memos_*_linux_{arch}.tar.gz",
+          "binary=memos"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./memos",
+    "work_dir": "{APPS_DIR}/memos",
+    "env": {
+      "MEMOS_ADDR": "127.0.0.1",
+      "MEMOS_PORT": "5230",
+      "MEMOS_DATA": "./data",
+      "MEMOS_DRIVER": "sqlite",
+      "TZ": "Asia/Shanghai"
+    },
+    "ports": [5230],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:5230/healthz",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:5230/",
+    "auto_open_webview": true,
+    "theme_color": "#253B36"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 Web 界面与 API 监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 5230,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "MEMOS_PORT"
+        }
+      },
+      {
+        "key": "tz",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "时区设置",
+        "description": "影响笔记时间戳与日历统计所使用的本地时区",
+        "type": "string",
+        "default": "Asia/Shanghai",
+        "placeholder": "Asia/Shanghai",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "TZ"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制服务日志输出详细程度，排查问题时可切换为 debug",
+        "type": "select",
+        "default": "info",
+        "options": [
+          { "value": "info", "label": "info" },
+          { "value": "debug", "label": "debug" },
+          { "value": "warn", "label": "warn" },
+          { "value": "error", "label": "error" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "MEMOS_LOG_LEVEL"
+        }
+      },
+      {
+        "key": "rate_limit",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "启用请求限流",
+        "description": "开启内置请求速率限制保护，默认开启",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "MEMOS_RATE_LIMIT"
+        }
+      },
+      {
+        "key": "demo",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "演示模式",
+        "description": "使用演示样例数据运行 Memos（正常个人记录请保持关闭）",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "MEMOS_DEMO"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 基础运行配置为默认值，data 目录中的笔记数据库与附件不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 Memos 的基础运行配置为默认值，data 目录中的笔记数据库与上传文件不会被删除。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 5230,
+          "tz": "Asia/Shanghai",
+          "log_level": "info",
+          "rate_limit": true,
+          "demo": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "MEMOS_ADDR" },
+            "value": "127.0.0.1"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "MEMOS_DATA" },
+            "value": "./data"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "MEMOS_DRIVER" },
+            "value": "sqlite"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data",
+      ".env"
+    ]
+  }
+}

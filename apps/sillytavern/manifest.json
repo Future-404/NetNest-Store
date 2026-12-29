@@ -1,0 +1,342 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "sillytavern",
+    "name": "SillyTavern 酒馆",
+    "version": "latest",
+    "author": "SillyTavern",
+    "category": "AIBOX",
+    "description": "专为资深 AI 爱好者打造的高级 LLM 交互与角色扮演客户端",
+    "details": "SillyTavern 是开源的大模型角色扮演与对话前端，支持接入 OpenAI、Claude、Gemini 等主流接口以及世界书、预设、正则与丰富的前端扩展。首次安装会自动拉取 Node.js 依赖并耗时数分钟，建议在安装后应用内置的「手机端优化」配置预设以开启角色卡懒加载并降低内存占用。支持一键导入与恢复酒馆多格式备份包，角色卡与聊天记录完整保存在本机。",
+    "highlights": [
+      "支持多厂商 LLM 接口与自定义提示词预设",
+      "内置世界书、角色卡管理与丰富前后端插件生态",
+      "提供「手机端优化」预设，大幅加快启动并降低内存占用",
+      "支持酒馆完整数据与原生快照 ZIP 一键备份与迁移"
+    ],
+    "icon": "sillytavern.png",
+    "project_url": "https://github.com/SillyTavern/SillyTavern",
+    "tags": ["LLM", "Frontend", "Roleplay", "Chat"]
+  },
+  "runtime": {
+    "type": "nodejs",
+    "version_req": ">=18.0.0",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "git",
+    "repo": "https://github.com/SillyTavern/SillyTavern.git",
+    "branch": "release"
+  },
+  "lifecycle": {
+    "install_steps": [
+      { "action": "git_clone" },
+      { "action": "npm_install", "args": ["--omit=dev"] }
+    ],
+    "update_steps": [
+      { "action": "git_pull" },
+      { "action": "npm_install", "args": ["--omit=dev"] }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "node server.js",
+    "work_dir": "{APPS_DIR}/sillytavern",
+    "env": {
+      "PORT": "8000",
+      "NODE_ENV": "production"
+    },
+    "ports": [8000],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/",
+      "timeout_seconds": 120,
+      "retry_interval_ms": 600
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:8000/",
+    "auto_open_webview": true,
+    "theme_color": "#1e1e2e"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机访问端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 8000,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "port"
+        }
+      },
+      {
+        "key": "memory_limit_mb",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "Node.js 内存上限",
+        "description": "限制最大堆内存，降低低内存手机闪退风险",
+        "type": "select",
+        "default": 0,
+        "options": [
+          { "value": 0, "label": "默认" },
+          { "value": 2048, "label": "2 GB" },
+          { "value": 4096, "label": "4 GB" },
+          { "value": 6144, "label": "6 GB" },
+          { "value": 8192, "label": "8 GB" }
+        ],
+        "target": {
+          "file": "memory.conf",
+          "format": "text"
+        }
+      },
+      {
+        "key": "lazy_load_characters",
+        "group": "性能与扩展",
+        "advanced": false,
+        "label": "角色卡懒加载",
+        "description": "按需加载角色卡数据，显著加快手机端启动速度并降低内存占用",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "performance.lazyLoadCharacters"
+        }
+      },
+      {
+        "key": "use_disk_cache",
+        "group": "性能与扩展",
+        "advanced": false,
+        "label": "启用磁盘缓存",
+        "description": "手机端 PRoot 环境建议关闭，避免大量小文件 I/O 拖慢响应",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "performance.useDiskCache"
+        }
+      },
+      {
+        "key": "extensions_enabled",
+        "group": "性能与扩展",
+        "advanced": false,
+        "label": "启用客户端扩展",
+        "description": "允许加载 SillyTavern 前端扩展插件",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "extensions.enabled"
+        }
+      },
+      {
+        "key": "enable_server_plugins",
+        "group": "性能与扩展",
+        "advanced": false,
+        "label": "启用服务端插件",
+        "description": "允许加载 SillyTavern 服务端插件",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "enableServerPlugins"
+        }
+      },
+      {
+        "key": "enable_user_accounts",
+        "group": "账号安全",
+        "advanced": true,
+        "label": "启用用户账号登录",
+        "description": "开启后进入酒馆前需输入用户名与密码进行本机登录",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "enableUserAccounts"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "mobile",
+        "label": "手机端优化",
+        "description": "开启角色卡懒加载与服务端插件，关闭磁盘缓存与自动更新并优化备份与日志",
+        "icon": "phone",
+        "style": "tonal",
+        "values": {
+          "lazy_load_characters": true,
+          "use_disk_cache": false,
+          "enable_server_plugins": true
+        },
+        "extra_values": [
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "browserLaunch.enabled" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "extensions.autoUpdate" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "enableServerPluginsAutoUpdate" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "extensions.models.autoDownload" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "performance.memoryCacheCapacity" },
+            "value": "50mb"
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "backups.chat.maxTotalBackups" },
+            "value": 300
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "backups.chat.throttleInterval" },
+            "value": 600000
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "backups.common.numberOfBackups" },
+            "value": 15
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "thumbnails.quality" },
+            "value": 80
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "logging.enableAccessLog" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "logging.minLogLevel" },
+            "value": 1
+          }
+        ]
+      },
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置配置文件并恢复默认手机优化参数",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置应用配置文件并恢复默认手机优化参数，聊天记录与角色卡等用户数据不会丢失。",
+        "reset_files": ["config.yaml", "memory.conf"],
+        "values": {
+          "port": 8000,
+          "memory_limit_mb": 0,
+          "lazy_load_characters": true,
+          "use_disk_cache": false,
+          "extensions_enabled": true,
+          "enable_server_plugins": true,
+          "enable_user_accounts": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "browserLaunch.enabled" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "extensions.autoUpdate" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "enableServerPluginsAutoUpdate" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "extensions.models.autoDownload" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "performance.memoryCacheCapacity" },
+            "value": "50mb"
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "backups.chat.maxTotalBackups" },
+            "value": 300
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "backups.chat.throttleInterval" },
+            "value": 600000
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "backups.common.numberOfBackups" },
+            "value": 15
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "thumbnails.quality" },
+            "value": 80
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "logging.enableAccessLog" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "logging.minLogLevel" },
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "recover_password",
+        "label": "重置账号密码",
+        "description": "忘记本机登录密码时，直接重置指定用户密码",
+        "icon": "key",
+        "style": "outlined",
+        "advanced": true,
+        "prompt_fields": [
+          {
+            "key": "username",
+            "label": "用户名",
+            "type": "string",
+            "default": "default-user",
+            "placeholder": "default-user"
+          },
+          {
+            "key": "password",
+            "label": "新密码",
+            "type": "password",
+            "placeholder": "请输入新密码"
+          }
+        ],
+        "kind": "exec",
+        "command": "node recover.js \"$NETNEST_ARG_USERNAME\" \"$NETNEST_ARG_PASSWORD\""
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "public/characters",
+      "public/chats",
+      "public/worlds",
+      "public/groups",
+      "public/user",
+      "config.yaml",
+      "secrets.json"
+    ]
+  }
+}

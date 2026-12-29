@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "astrbot",
+    "name": "AstrBot",
+    "version": "latest",
+    "author": "AstrBotDevs",
+    "category": "AIBOX",
+    "description": "开源多平台 LLM 聊天机器人与 Agent 平台，内置 Web 管理面板",
+    "details": "AstrBot 是开源的多平台大模型聊天机器人与 Agent 框架，可对接 QQ、Telegram、企业微信等消息平台并内置可视化 Web 管理面板。安装时会在独立 Python 虚拟环境中安装依赖，首次启动后可通过本机 6185 端口登录控制台（默认账号密码均为 astrbot）配置模型服务商、知识库与插件。所有机器人配置与插件数据集中保存在 data 目录，支持随时备份与迁移。",
+    "highlights": [
+      "一站式多平台机器人接入与可视化 Web 控制台",
+      "支持多模型切换、工具调用与社区插件扩展",
+      "独立 Python 虚拟环境隔离依赖，支持一键备份 data 目录",
+      "适合作为手机端常驻个人 AI 助理或轻量测试节点"
+    ],
+    "icon": "astrbot.png",
+    "project_url": "https://github.com/AstrBotDevs/AstrBot",
+    "tags": ["AI", "Bot", "Agent", "Python"]
+  },
+  "runtime": {
+    "type": "python",
+    "version_req": ">=3.10",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "git",
+    "repo": "https://github.com/AstrBotDevs/AstrBot.git",
+    "branch": "master"
+  },
+  "lifecycle": {
+    "install_steps": [
+      { "action": "git_clone" },
+      { "action": "pip_install", "args": ["-r", "requirements.txt"] }
+    ],
+    "update_steps": [
+      { "action": "git_pull" },
+      { "action": "pip_install", "args": ["-r", "requirements.txt"] }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": ".venv/bin/python main.py",
+    "work_dir": "{APPS_DIR}/astrbot",
+    "ports": [6185],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:6185/",
+      "timeout_seconds": 120,
+      "retry_interval_ms": 800
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:6185/",
+    "auto_open_webview": true,
+    "theme_color": "#4F46E5"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "面板端口",
+        "description": "本机 Web 管理面板访问端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 6185,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "data/cmd_config.json",
+          "format": "json",
+          "path": "dashboard.port"
+        }
+      },
+      {
+        "key": "dashboard_enable",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "启用 Web 管理面板",
+        "description": "开启内置 Web 控制台，便于在本机管理机器人与插件",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": "data/cmd_config.json",
+          "format": "json",
+          "path": "dashboard.enable"
+        }
+      },
+      {
+        "key": "dashboard_username",
+        "group": "账号安全",
+        "advanced": true,
+        "label": "管理员用户名",
+        "description": "登录 AstrBot Web 管理面板所使用的用户名",
+        "type": "string",
+        "default": "astrbot",
+        "target": {
+          "file": "data/cmd_config.json",
+          "format": "json",
+          "path": "dashboard.username"
+        }
+      },
+      {
+        "key": "dashboard_password",
+        "group": "账号安全",
+        "advanced": true,
+        "label": "管理员密码",
+        "description": "登录 AstrBot Web 管理面板所使用的密码",
+        "type": "password",
+        "default": "astrbot",
+        "target": {
+          "file": "data/cmd_config.json",
+          "format": "json",
+          "path": "dashboard.password"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制运行日志输出详细程度，排查问题时可切换为 DEBUG",
+        "type": "select",
+        "default": "INFO",
+        "options": [
+          { "value": "INFO", "label": "INFO" },
+          { "value": "DEBUG", "label": "DEBUG" },
+          { "value": "WARNING", "label": "WARNING" },
+          { "value": "ERROR", "label": "ERROR" }
+        ],
+        "target": {
+          "file": "data/cmd_config.json",
+          "format": "json",
+          "path": "log_level"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "恢复 AstrBot Web 面板默认端口、开关与日志级别",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 AstrBot 面板基础参数，不会删除聊天与插件数据。",
+        "values": {
+          "port": 6185,
+          "dashboard_enable": true,
+          "log_level": "INFO"
+        }
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data"
+    ]
+  }
+}

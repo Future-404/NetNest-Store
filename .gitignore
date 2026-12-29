@@ -1,0 +1,9 @@
+dist/
+node_modules/
+.DS_Store
+*.pem
+*.key
+*.jks
+risk-summary.md
+risk.md
+prev-index.json

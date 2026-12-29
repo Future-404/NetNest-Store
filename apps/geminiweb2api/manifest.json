@@ -1,0 +1,339 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "geminiweb2api",
+    "name": "Gemini-Web2API",
+    "version": "latest",
+    "author": "Mag1cFall",
+    "category": "AI接口",
+    "description": "基于 Go 的 Google Gemini Web 代理服务，兼容 OpenAI、Claude 与 Gemini 协议，支持访客会话、多账号轮询与 WebUI 管理",
+    "details": "Gemini-Web2API 是基于 Go 实现的 Google Gemini 网页版接口转换服务，同时兼容 OpenAI、Claude 与 Gemini 协议并内置 WebUI 管理控制台。支持访客模式快速体验及多账号 Cookie 轮询，单二进制部署无需额外语言运行时，在手机上启动快、资源占用低。启动后在控制台添加凭据即可供本机各类 AI 客户端调用，注意需保持可访问 Gemini 的网络环境。",
+    "highlights": [
+      "同时兼容 OpenAI、Claude 与 Gemini 三大主流接口协议",
+      "Go 单二进制极速部署，低内存占用适合移动端常驻",
+      "支持访客会话、多账号轮询负载均衡与伪流式输出",
+      "内置可视化 Web 管理面板，账号与配置支持完整备份"
+    ],
+    "icon": "geminiweb2api.png",
+    "project_url": "https://github.com/Mag1cFall/Gemini-Web2API",
+    "tags": ["AI", "API", "Gemini", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "Mag1cFall/Gemini-Web2API"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=gemini-web2api-*-linux-{arch}.tar.gz",
+          "exclude=desktop",
+          "binary=gemini-web2api"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/auth"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nGEMINI_AUTH_STATES=auth\nLISTEN_ADDR=127.0.0.1:8007\nPROXY_API_KEY=\nGEMINI_SAVE_HISTORY=false\nGEMINI_CONTINUE_SESSION=false\nNONSTREAM_KEEPALIVE=true\nFAKE_STREAM=false\nROUTING_STRATEGY=round-robin\nPER_ACCOUNT_CONCURRENCY=1\nACCOUNT_COOLDOWN=2m\nSESSION_TTL=30m\nINIT_TIMEOUT=20s\nLOG_LEVEL=info\nLOG_FORMAT=text\nREQUEST_BODY_LOG=false\nLOG_FILE=true\nLOG_MAX_TOTAL_MB=200\nADMIN_AUTH_ENABLED=false\nADMIN_USERNAME=admin\nADMIN_PASSWORD=\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=gemini-web2api-*-linux-{arch}.tar.gz",
+          "exclude=desktop",
+          "binary=gemini-web2api"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./gemini-web2api --open-ui=false",
+    "work_dir": "{APPS_DIR}/geminiweb2api",
+    "ports": [8007],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:8007/",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:8007/",
+    "auto_open_webview": true,
+    "theme_color": "#8E44AD"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 API 与控制台监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 8007,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "LISTEN_ADDR",
+          "value_prefix": "127.0.0.1:"
+        }
+      },
+      {
+        "key": "api_key",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "API 访问密钥",
+        "description": "客户端调用本地接口所需的认证密钥，多个密钥可用逗号分隔，留空则不校验",
+        "type": "password",
+        "default": "",
+        "placeholder": "留空则免密钥调用",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PROXY_API_KEY"
+        }
+      },
+      {
+        "key": "save_history",
+        "group": "对话行为",
+        "advanced": false,
+        "label": "保存官网历史记录",
+        "description": "开启后对话会写入对应账号的 Gemini 官网历史列表",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "GEMINI_SAVE_HISTORY"
+        }
+      },
+      {
+        "key": "fake_stream",
+        "group": "对话行为",
+        "advanced": false,
+        "label": "伪流式输出",
+        "description": "等待上游收齐完整回复后再按流式格式返回，提升部分客户端兼容性",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "FAKE_STREAM"
+        }
+      },
+      {
+        "key": "continue_session",
+        "group": "对话行为",
+        "advanced": true,
+        "label": "续接官网多轮会话",
+        "description": "实验性选项：多轮对话续接上一轮所在的官网会话，仅发送新增消息",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "GEMINI_CONTINUE_SESSION"
+        }
+      },
+      {
+        "key": "admin_auth_enabled",
+        "group": "控制台安全",
+        "advanced": true,
+        "label": "启用控制台登录验证",
+        "description": "开启后访问内置 Web 控制台需输入管理员用户名与密码",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ADMIN_AUTH_ENABLED"
+        }
+      },
+      {
+        "key": "admin_username",
+        "group": "控制台安全",
+        "advanced": true,
+        "label": "控制台用户名",
+        "description": "登录 Web 控制台所使用的管理员用户名",
+        "type": "string",
+        "default": "admin",
+        "visible_when": {
+          "key": "admin_auth_enabled",
+          "equals": true
+        },
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ADMIN_USERNAME"
+        }
+      },
+      {
+        "key": "admin_password",
+        "group": "控制台安全",
+        "advanced": true,
+        "label": "控制台密码",
+        "description": "登录 Web 控制台所使用的管理员密码",
+        "type": "password",
+        "default": "",
+        "placeholder": "请输入管理员密码",
+        "visible_when": {
+          "key": "admin_auth_enabled",
+          "equals": true
+        },
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ADMIN_PASSWORD"
+        }
+      },
+      {
+        "key": "routing_strategy",
+        "group": "调度与日志",
+        "advanced": true,
+        "label": "多账号调度策略",
+        "description": "无会话请求的多账号负载均衡策略",
+        "type": "select",
+        "default": "round-robin",
+        "options": [
+          { "value": "round-robin", "label": "轮询分配 (round-robin)" },
+          { "value": "fill-first", "label": "优先填满 (fill-first)" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ROUTING_STRATEGY"
+        }
+      },
+      {
+        "key": "per_account_concurrency",
+        "group": "调度与日志",
+        "advanced": true,
+        "label": "单账号并发数",
+        "description": "每个账号同时允许进行的上游请求数",
+        "type": "number",
+        "default": 1,
+        "min": 1,
+        "max": 10,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PER_ACCOUNT_CONCURRENCY"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "调度与日志",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制服务日志详细程度，排查问题时可切换为 debug",
+        "type": "select",
+        "default": "info",
+        "options": [
+          { "value": "info", "label": "info" },
+          { "value": "debug", "label": "debug" },
+          { "value": "warn", "label": "warn" },
+          { "value": "error", "label": "error" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "LOG_LEVEL"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 运行配置为默认值，已导入的账号数据不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 Gemini-Web2API 的运行配置为默认值，已导入的账号凭据会被完整保留。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 8007,
+          "api_key": "",
+          "save_history": false,
+          "fake_stream": false,
+          "continue_session": false,
+          "admin_auth_enabled": false,
+          "admin_username": "admin",
+          "admin_password": "",
+          "routing_strategy": "round-robin",
+          "per_account_concurrency": 1,
+          "log_level": "info"
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "GEMINI_AUTH_STATES" },
+            "value": "auth"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "NONSTREAM_KEEPALIVE" },
+            "value": true
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "ACCOUNT_COOLDOWN" },
+            "value": "2m"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "SESSION_TTL" },
+            "value": "30m"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "INIT_TIMEOUT" },
+            "value": "20s"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "LOG_FORMAT" },
+            "value": "text"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "REQUEST_BODY_LOG" },
+            "value": false
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "LOG_FILE" },
+            "value": true
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "LOG_MAX_TOTAL_MB" },
+            "value": 200
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "auth",
+      "data",
+      "runtime"
+    ]
+  }
+}

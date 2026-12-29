@@ -1,0 +1,302 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "aistudio2api",
+    "name": "AIStudio2API",
+    "version": "latest",
+    "author": "Mag1cFall",
+    "category": "AI接口",
+    "description": "基于 Go 的高性能 Google AI Studio 代理服务，支持 Playground 通道、SpiderMonkey 免浏览器引擎与内置 WebUI 管理",
+    "details": "AIStudio2API 是基于 Go 编写的高性能 Google AI Studio 接口代理服务，内置 SpiderMonkey 免浏览器签名引擎与 Web 管理界面，可将 AI Studio 能力转为标准 API 供酒馆等客户端本机调用。采用单二进制发布，无需安装 Node.js 或 Python 运行时，在手机端内存占用极低且启动迅速。启动后打开内置控制台导入账号凭据即可使用，请确保本机网络可正常访问 Google 服务。",
+    "highlights": [
+      "Go 原生单二进制免运行环境，手机端轻量低内存运行",
+      "内置 SpiderMonkey 引擎，无需启动重量级无头浏览器",
+      "提供 WebUI 控制台，支持多账号轮询调度与并发控制",
+      "启动后可直接接入 SillyTavern 等本机 AI 客户端"
+    ],
+    "icon": "aistudio2api.png",
+    "project_url": "https://github.com/Mag1cFall/AIStudio2API",
+    "tags": ["AI", "API", "Gemini", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "Mag1cFall/AIStudio2API"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=aistudio2api-*-linux-{arch}.tar.gz",
+          "exclude=desktop,.deb,.appimage",
+          "binary=aistudio2api"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/auth"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nAISTUDIO_AUTH_STATES=auth\nLISTEN_ADDR=127.0.0.1:2048\nPROXY_API_KEY=\nAUTO_START=true\nADMIN_AUTH_ENABLED=false\nADMIN_USERNAME=admin\nADMIN_PASSWORD=\nWAA_BACKEND=spidermonkey\nUPSTREAM_CHANNELS=playground\nROUTING_STRATEGY=round-robin\nPER_ACCOUNT_CONCURRENCY=2\nTEMPORARY_CHAT=false\nREQUEST_BODY_LOG=false\nLOG_FILE=true\nLOG_MAX_TOTAL_MB=200\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=aistudio2api-*-linux-{arch}.tar.gz",
+          "exclude=desktop,.deb,.appimage",
+          "binary=aistudio2api"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./aistudio2api -open-ui=false",
+    "work_dir": "{APPS_DIR}/aistudio2api",
+    "ports": [2048],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:2048/",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:2048/",
+    "auto_open_webview": true,
+    "theme_color": "#1A73E8"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 API 与控制台监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 2048,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "LISTEN_ADDR",
+          "value_prefix": "127.0.0.1:"
+        }
+      },
+      {
+        "key": "api_key",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "API 访问密钥",
+        "description": "客户端调用本地接口所需的认证密钥，多个密钥可用逗号分隔，留空则不校验",
+        "type": "password",
+        "default": "",
+        "placeholder": "留空则免密钥调用",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PROXY_API_KEY"
+        }
+      },
+      {
+        "key": "auto_start",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "启动后自动开启服务",
+        "description": "程序启动时自动激活生成接口服务",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "AUTO_START"
+        }
+      },
+      {
+        "key": "admin_auth_enabled",
+        "group": "控制台安全",
+        "advanced": true,
+        "label": "启用控制台登录验证",
+        "description": "开启后访问内置 Web 控制台需输入用户名与密码",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ADMIN_AUTH_ENABLED"
+        }
+      },
+      {
+        "key": "admin_username",
+        "group": "控制台安全",
+        "advanced": true,
+        "label": "控制台用户名",
+        "description": "登录 Web 控制台所使用的管理员用户名",
+        "type": "string",
+        "default": "admin",
+        "visible_when": {
+          "key": "admin_auth_enabled",
+          "equals": true
+        },
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ADMIN_USERNAME"
+        }
+      },
+      {
+        "key": "admin_password",
+        "group": "控制台安全",
+        "advanced": true,
+        "label": "控制台密码",
+        "description": "登录 Web 控制台所使用的管理员密码",
+        "type": "password",
+        "default": "",
+        "placeholder": "请输入管理员密码",
+        "visible_when": {
+          "key": "admin_auth_enabled",
+          "equals": true
+        },
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ADMIN_PASSWORD"
+        }
+      },
+      {
+        "key": "routing_strategy",
+        "group": "调度与引擎",
+        "advanced": true,
+        "label": "多账号调度策略",
+        "description": "配置多账号并发请求时的分配策略",
+        "type": "select",
+        "default": "round-robin",
+        "options": [
+          { "value": "round-robin", "label": "轮询分配 (round-robin)" },
+          { "value": "fill-first", "label": "优先填满 (fill-first)" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "ROUTING_STRATEGY"
+        }
+      },
+      {
+        "key": "per_account_concurrency",
+        "group": "调度与引擎",
+        "advanced": true,
+        "label": "单账号并发数",
+        "description": "每个 Google 账号允许同时处理的最大请求数",
+        "type": "number",
+        "default": 2,
+        "min": 1,
+        "max": 20,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PER_ACCOUNT_CONCURRENCY"
+        }
+      },
+      {
+        "key": "temporary_chat",
+        "group": "调度与引擎",
+        "advanced": true,
+        "label": "临时会话模式",
+        "description": "启用后不在 AI Studio 账号历史中保留临时对话记录",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "TEMPORARY_CHAT"
+        }
+      },
+      {
+        "key": "request_body_log",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "记录请求与响应正文",
+        "description": "排查接口问题时开启，将记录最近的请求与响应正文",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "REQUEST_BODY_LOG"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 运行配置为默认值，已导入的账号凭据不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 AIStudio2API 的运行配置为默认值，已导入的账号数据会被完整保留。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 2048,
+          "api_key": "",
+          "auto_start": true,
+          "admin_auth_enabled": false,
+          "admin_username": "admin",
+          "admin_password": "",
+          "routing_strategy": "round-robin",
+          "per_account_concurrency": 2,
+          "temporary_chat": false,
+          "request_body_log": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "AISTUDIO_AUTH_STATES" },
+            "value": "auth"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "WAA_BACKEND" },
+            "value": "spidermonkey"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "UPSTREAM_CHANNELS" },
+            "value": "playground"
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "LOG_FILE" },
+            "value": true
+          },
+          {
+            "target": { "file": ".env", "format": "env", "path": "LOG_MAX_TOTAL_MB" },
+            "value": 200
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "auth",
+      "data",
+      "runtime"
+    ]
+  }
+}

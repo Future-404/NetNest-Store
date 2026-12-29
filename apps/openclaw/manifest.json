@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "openclaw",
+    "name": "OpenClaw",
+    "version": "latest",
+    "author": "OpenClaw",
+    "category": "AIBOX",
+    "description": "开源个人 AI 助手与多渠道 Gateway 平台，内置 Web 控制台与移动端轻量模式",
+    "details": "OpenClaw 是开源的个人 AI 助手与多渠道 Gateway 平台，内置开箱即用的 Web Control UI 控制台，支持接入主流大模型并统一管理对话、工具调用、工作区与多渠道消息。首次安装若容器内 Node.js 版本低于 24.16.0 将自动无损升级至 Node.js 24 LTS，完整依赖约占用 350MB 存储空间且免去手机端原生编译。默认已配置本机回环免鉴权访问与移动端轻量节能模式（lean），所有状态配置、会话记录与工作区均保存在应用目录内，支持一键备份与迁移。",
+    "highlights": [
+      "内置 Web Control UI 控制台，安装后免令牌配对直接本机访问",
+      "支持多厂商大模型与多渠道个人 AI 助手统一编排与工具调用",
+      "默认启用移动端轻量节能模式（lean），支持自定义 Node.js 内存上限",
+      "首次安装自动升级至 Node.js 24 LTS，约需 350MB 存储，数据支持一键备份迁移"
+    ],
+    "icon": "openclaw.png",
+    "project_url": "https://github.com/openclaw/openclaw",
+    "tags": ["AI", "Agent", "Assistant", "Gateway", "NodeJS"]
+  },
+  "runtime": {
+    "type": "nodejs",
+    "version_req": ">=24.16.0",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "npm",
+    "repo": "openclaw"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data/state", "{WORK_DIR}/workspace"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-openclaw\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["openclaw@latest", "--no-audit", "--no-fund"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f memory.conf ] || printf '1024\\n' > memory.conf\n[ -f data/state/openclaw.json ] || cat <<'EOF' > data/state/openclaw.json\n{\n  \"gateway\": {\n    \"mode\": \"local\",\n    \"port\": 18789,\n    \"bind\": \"loopback\",\n    \"auth\": {\n      \"mode\": \"none\"\n    },\n    \"resources\": {\n      \"profile\": \"lean\"\n    }\n  },\n  \"update\": {\n    \"checkOnStart\": false\n  }\n}\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-openclaw\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["openclaw@latest", "--no-audit", "--no-fund"]
+      }
+    ],
+    "uninstall_steps": [
+      {
+        "action": "shell",
+        "args": ["rm -f /usr/local/bin/openclaw"]
+      }
+    ],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "if [ -d \"${OPENCLAW_STATE_DIR:-/root/apps/openclaw/data/state}/tmp\" ] || [ -f \"${OPENCLAW_STATE_DIR:-/root/apps/openclaw/data/state}/state/openclaw.sqlite\" ]; then node -e 'const fs=require(\"node:fs\"),path=require(\"node:path\");const stateDir=(process.env.OPENCLAW_STATE_DIR||\"\").trim();if(!stateDir)process.exit(0);function isDead(pid){if(!Number.isInteger(pid)||pid<=0)return true;if(pid===process.pid)return false;try{process.kill(pid,0)}catch(e){if(e&&e.code===\"ESRCH\")return true}try{const m=fs.readFileSync(\"/proc/\"+pid+\"/status\",\"utf8\").match(/^State:\\s+(\\S)/m);if(m&&(m[1]===\"Z\"||m[1]===\"X\"))return true}catch{}return false}try{const tmpRoot=path.join(stateDir,\"tmp\");for(const ent of fs.readdirSync(tmpRoot,{withFileTypes:true})){if(!ent.isDirectory()||!ent.name.startsWith(\"openclaw\"))continue;const dir=path.join(tmpRoot,ent.name);for(const name of fs.readdirSync(dir)){if(!name.endsWith(\".lock\")&&!name.endsWith(\".gateway-restoration\"))continue;const full=path.join(dir,name);try{let dead=false;try{const p=JSON.parse(fs.readFileSync(full,\"utf8\"));dead=!p||isDead(p.pid)}catch{dead=true}if(dead)fs.rmSync(full,{force:true})}catch{}}}}catch{}const dbPath=path.join(stateDir,\"state\",\"openclaw.sqlite\");if(!fs.existsSync(dbPath))process.exit(0);let db;try{const sqlite=require(\"node:sqlite\");if(!sqlite||typeof sqlite.DatabaseSync!==\"function\")process.exit(0);db=new sqlite.DatabaseSync(dbPath);const rows=db.prepare(\"SELECT scope, lease_key, payload_json FROM state_leases\").all();const del=db.prepare(\"DELETE FROM state_leases WHERE scope = ? AND lease_key = ?\");for(const row of rows){if(!row||typeof row.payload_json!==\"string\")continue;try{const payload=JSON.parse(row.payload_json);const owner=payload&&payload.owner;if(owner&&Number.isInteger(owner.pid)&&isDead(owner.pid))del.run(row.scope,row.lease_key)}catch{}}}catch{}finally{try{db&&db.close()}catch{}}' || true; fi",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "mkdir -p /root/apps/openclaw/data/state /root/apps/openclaw/workspace; [ -f /root/apps/openclaw/data/state/openclaw.json ] || printf '{\"gateway\":{\"mode\":\"local\",\"port\":18789,\"bind\":\"loopback\",\"auth\":{\"mode\":\"none\"},\"resources\":{\"profile\":\"lean\"}},\"update\":{\"checkOnStart\":false}}\\n' > /root/apps/openclaw/data/state/openclaw.json; rm -f /root/apps/openclaw/data/state/tmp/openclaw-*/*.lock /root/apps/openclaw/data/state/tmp/openclaw-*/*.gateway-restoration; exec node /root/apps/openclaw/node_modules/openclaw/openclaw.mjs gateway run --port \"${OC_PORT:-${PORT:-18789}}\" --bind loopback",
+    "work_dir": "{APPS_DIR}/openclaw",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "18789",
+      "OC_PORT": "18789",
+      "OPENCLAW_HOME": "/root/apps/openclaw/data",
+      "OPENCLAW_STATE_DIR": "/root/apps/openclaw/data/state",
+      "OPENCLAW_CONFIG_PATH": "/root/apps/openclaw/data/state/openclaw.json",
+      "OPENCLAW_WORKSPACE_DIR": "/root/apps/openclaw/workspace",
+      "OPENCLAW_DISABLE_BONJOUR": "1",
+      "OPENCLAW_NO_AUTO_UPDATE": "1",
+      "NODE_EXTRA_CA_CERTS": "/etc/ssl/certs/ca-certificates.crt"
+    },
+    "ports": [18789],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:18789/health",
+      "timeout_seconds": 420,
+      "retry_interval_ms": 800
+    }
+  },
+  "cli_wrappers": [
+    {
+      "name": "openclaw",
+      "entry": "{WORK_DIR}/node_modules/openclaw/openclaw.mjs",
+      "exec": ["node", "{ENTRY}"]
+    }
+  ],
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:18789/",
+    "auto_open_webview": true,
+    "theme_color": "#FF5A36"
+  },
+  "config": {
+    "port_field": "port",
+    "port_env_vars": ["PORT", "OC_PORT"],
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 Web Control UI 与 Gateway 访问端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 18789,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "data/state/openclaw.json",
+          "format": "json",
+          "path": "gateway.port"
+        }
+      },
+      {
+        "key": "resource_profile",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "资源占用模式",
+        "description": "手机端建议保持轻量节能模式以控制后台内存与功耗",
+        "type": "select",
+        "default": "lean",
+        "options": [
+          { "value": "lean", "label": "轻量节能模式" },
+          { "value": "standard", "label": "标准模式" }
+        ],
+        "target": {
+          "file": "data/state/openclaw.json",
+          "format": "json",
+          "path": "gateway.resources.profile"
+        }
+      },
+      {
+        "key": "memory_limit_mb",
+        "group": "性能与维护",
+        "advanced": true,
+        "label": "Node.js 内存上限 (MB)",
+        "description": "限制最大堆内存（单位 MB，填 0 表示不限制），降低低内存设备闪退风险",
+        "type": "number",
+        "default": 1024,
+        "min": 0,
+        "max": 8192,
+        "target": {
+          "file": "memory.conf",
+          "format": "text"
+        }
+      },
+      {
+        "key": "check_on_start",
+        "group": "性能与维护",
+        "advanced": true,
+        "label": "启动时检查更新",
+        "description": "默认关闭以加快手机端启动速度，建议通过应用管理页手动更新",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "data/state/openclaw.json",
+          "format": "json",
+          "path": "update.checkOnStart"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "恢复本机回环免鉴权与轻量节能默认配置，工作区与聊天记录不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 OpenClaw 的运行配置为本机回环免鉴权与轻量节能默认值，工作区文件与聊天记录不会丢失。",
+        "reset_files": ["data/state/openclaw.json", "memory.conf"],
+        "values": {
+          "port": 18789,
+          "resource_profile": "lean",
+          "memory_limit_mb": 1024,
+          "check_on_start": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": "data/state/openclaw.json", "format": "json", "path": "gateway.mode" },
+            "value": "local"
+          },
+          {
+            "target": { "file": "data/state/openclaw.json", "format": "json", "path": "gateway.bind" },
+            "value": "loopback"
+          },
+          {
+            "target": { "file": "data/state/openclaw.json", "format": "json", "path": "gateway.auth.mode" },
+            "value": "none"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "data",
+      "workspace",
+      "memory.conf"
+    ]
+  }
+}

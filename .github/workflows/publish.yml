@@ -1,0 +1,143 @@
+name: Publish Signed Store Index to Cloudflare R2
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/**"
+  workflow_dispatch:
+    inputs:
+      sequence_override:
+        description: "Optional explicit sequence number (must be > current R2 sequence)"
+        required: false
+        type: string
+
+concurrency:
+  group: publish-store-index
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate all store manifests and icons
+        run: node scripts/validate.mjs
+
+      - name: Check required signing and R2 secrets
+        env:
+          STORE_SIGNING_PRIVATE_KEY: ${{ secrets.STORE_SIGNING_PRIVATE_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "$STORE_SIGNING_PRIVATE_KEY" ] || missing+=("STORE_SIGNING_PRIVATE_KEY")
+          [ -n "$R2_ENDPOINT" ] || missing+=("R2_ENDPOINT")
+          [ -n "$R2_BUCKET" ] || missing+=("R2_BUCKET")
+          [ -n "$R2_ACCESS_KEY_ID" ] || missing+=("R2_ACCESS_KEY_ID")
+          [ -n "$R2_SECRET_ACCESS_KEY" ] || missing+=("R2_SECRET_ACCESS_KEY")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required repository secrets: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Fetch previous index.json from Cloudflare R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          prev_file="${RUNNER_TEMP}/prev-index.json"
+          rm -f "$prev_file"
+          if aws s3api head-object \
+            --bucket "$R2_BUCKET" \
+            --key "store/v1/index.json" \
+            --endpoint-url "$R2_ENDPOINT" >/dev/null 2>&1; then
+            aws s3 cp \
+              "s3://${R2_BUCKET}/store/v1/index.json" \
+              "$prev_file" \
+              --endpoint-url "$R2_ENDPOINT"
+            echo "Fetched existing store/v1/index.json from R2."
+          else
+            echo "No existing store/v1/index.json found on R2; starting at sequence 1."
+          fi
+
+      - name: Build and Ed25519-sign store index
+        env:
+          STORE_SIGNING_PRIVATE_KEY: ${{ secrets.STORE_SIGNING_PRIVATE_KEY }}
+          SEQ_OVERRIDE: ${{ inputs.sequence_override }}
+        run: |
+          set -euo pipefail
+          args=(--prev-index "${RUNNER_TEMP}/prev-index.json" --out dist)
+          if [ -n "$SEQ_OVERRIDE" ]; then
+            args+=(--sequence "$SEQ_OVERRIDE")
+          fi
+          node scripts/publish-index.mjs "${args[@]}"
+
+      - name: Upload immutable assets and signed index to Cloudflare R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          immutable_cc="public, max-age=31536000, immutable"
+          index_cc="public, max-age=60, must-revalidate"
+
+          # 1. Upload immutable versioned manifests and icons first so index.json never references missing objects
+          while IFS= read -r -d '' file; do
+            rel="${file#dist/store/v1/}"
+            key="store/v1/${rel}"
+            case "$file" in
+              *.json) content_type="application/json; charset=utf-8" ;;
+              *.png)  content_type="image/png" ;;
+              *)      content_type="application/octet-stream" ;;
+            esac
+            aws s3 cp "$file" "s3://${R2_BUCKET}/${key}" \
+              --endpoint-url "$R2_ENDPOINT" \
+              --content-type "$content_type" \
+              --cache-control "$immutable_cc"
+          done < <(find dist/store/v1/apps -type f -print0 | sort -z)
+
+          # 2. Upload signed index and detached signature last with 60s revalidation TTL
+          aws s3 cp "dist/store/v1/index.json.sig" \
+            "s3://${R2_BUCKET}/store/v1/index.json.sig" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type "text/plain; charset=utf-8" \
+            --cache-control "$index_cc"
+
+          aws s3 cp "dist/store/v1/index.json" \
+            "s3://${R2_BUCKET}/store/v1/index.json" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "$index_cc"
+
+          base_url="${R2_PUBLIC_BASE_URL:-https://dl.rka.qzz.io}"
+          echo "Published signed store catalog to ${base_url%/}/store/v1/index.json"

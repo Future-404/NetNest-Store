@@ -1,0 +1,196 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "syncthing",
+    "name": "Syncthing",
+    "version": "latest",
+    "author": "Syncthing",
+    "category": "实用工具",
+    "description": "开源去中心化点对点文件同步工具，端到端加密跨设备实时同步（单二进制内置 Web 控制台）",
+    "details": "Syncthing 是一款开源的去中心化点对点文件同步工具，无需第三方云盘即可在手机、电脑与服务器之间通过 TLS 端到端加密实时同步文件夹。采用 Go 静态单二进制构建并内置完整 Web 管理控制台，无需额外运行环境即可在本机轻量运行。所有设备密钥、配置文件与索引数据库均保存在应用 data 目录中，默认禁用自动升级并仅在本机回环地址提供 Web 管理界面，支持一键备份与迁移。",
+    "highlights": [
+      "端到端加密点对点文件同步，数据完全掌控在自有设备",
+      "Go 静态单二进制零依赖运行，手机端轻量稳定低占用",
+      "内置完整 Web 管理控制台，支持设备配对、版本控制与状态监控",
+      "完整保留 data 目录密钥、配置与索引库，支持一键备份恢复"
+    ],
+    "icon": "syncthing.png",
+    "project_url": "https://github.com/syncthing/syncthing",
+    "tags": ["Sync", "Files", "P2P", "Tools", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "syncthing/syncthing"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=syncthing-linux-arm64-*.tar.gz",
+          "asset_amd64=syncthing-linux-amd64-*.tar.gz",
+          "exclude=.deb,.zip,.asc,.sig",
+          "binary=syncthing"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nPORT=8384\nSTNOUPGRADE=1\nTZ=Asia/Shanghai\nSTLOGLEVEL=INFO\nGOGC=100\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=syncthing-linux-arm64-*.tar.gz",
+          "asset_amd64=syncthing-linux-amd64-*.tar.gz",
+          "exclude=.deb,.zip,.asc,.sig",
+          "binary=syncthing"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./syncthing serve --no-browser --no-upgrade --gui-address=127.0.0.1:${PORT:-8384} --home=./data",
+    "work_dir": "{APPS_DIR}/syncthing",
+    "env": {
+      "PORT": "8384",
+      "STNOUPGRADE": "1",
+      "TZ": "Asia/Shanghai"
+    },
+    "ports": [8384],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:8384/rest/noauth/health",
+      "timeout_seconds": 60,
+      "retry_interval_ms": 600
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:8384/",
+    "auto_open_webview": true,
+    "theme_color": "#0891D1"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "Web 控制台端口",
+        "description": "Syncthing 本机 Web 管理界面监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 8384,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PORT"
+        }
+      },
+      {
+        "key": "tz",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "时区设置",
+        "description": "影响日志记录与同步历史显示所使用的时间时区",
+        "type": "string",
+        "default": "Asia/Shanghai",
+        "placeholder": "Asia/Shanghai",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "TZ"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制 Syncthing 输出日志详细程度，排查同步问题时可切换为 DEBUG",
+        "type": "select",
+        "default": "INFO",
+        "options": [
+          { "value": "INFO", "label": "INFO" },
+          { "value": "DEBUG", "label": "DEBUG" },
+          { "value": "WARN", "label": "WARN" },
+          { "value": "ERROR", "label": "ERROR" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "STLOGLEVEL"
+        }
+      },
+      {
+        "key": "gogc",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "内存回收策略 (GOGC)",
+        "description": "降低 GOGC 数值可显著减少手机端内存峰值占用，适合大目录同步场景",
+        "type": "select",
+        "default": "100",
+        "options": [
+          { "value": "100", "label": "标准模式 (100)" },
+          { "value": "50", "label": "低内存模式 (50)" },
+          { "value": "25", "label": "极致省内存 (25)" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "GOGC"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 运行参数为默认值，data 目录中的设备密钥、同步配置与索引库不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 Syncthing 的运行参数为默认值，data 目录中的设备密钥与同步配置不会被删除。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 8384,
+          "tz": "Asia/Shanghai",
+          "log_level": "INFO",
+          "gogc": "100"
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "STNOUPGRADE" },
+            "value": "1"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data",
+      ".env"
+    ]
+  }
+}

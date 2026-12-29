@@ -1,0 +1,207 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "newapi",
+    "name": "New API",
+    "version": "latest",
+    "author": "QuantumNous",
+    "category": "AI接口",
+    "description": "新一代大模型接口管理与分发系统（内置 SQLite 与 Web 控制台，单二进制开箱即用）",
+    "details": "New API 是新一代开源大模型接口管理与分发网关，支持将 OpenAI、Claude、Gemini 及各类中转渠道统一聚合为标准接口并提供额度与令牌管理。采用 Go 单二进制并内置 SQLite 数据库与完整 Web 控制台，无需部署 MySQL 或 Redis 即可在手机端开箱即用。默认开启内存缓存以降低移动存储 I/O，首次打开控制台按页面引导创建管理员账号即可开始配置渠道。",
+    "highlights": [
+      "支持数十种主流大模型渠道统一聚合与协议转换",
+      "单二进制内置 SQLite 与 Web 面板，免数据库开箱即用",
+      "默认开启内存缓存降低磁盘 I/O，手机端响应更流畅",
+      "完整保留 SQLite 数据库与 .env 配置，支持一键备份迁移"
+    ],
+    "icon": "newapi.png",
+    "project_url": "https://github.com/QuantumNous/new-api",
+    "tags": ["AI", "API", "Gateway", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "QuantumNous/new-api"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=new-api-arm64-*",
+          "asset_amd64=new-api-v*",
+          "exclude=macos,.exe,.txt,.md",
+          "binary=new-api"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nPORT=3000\nSQLITE_PATH=./data/one-api.db\nTZ=Asia/Shanghai\nMEMORY_CACHE_ENABLED=true\nLOG_LEVEL=info\nSESSION_SECRET=\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset_arm64=new-api-arm64-*",
+          "asset_amd64=new-api-v*",
+          "exclude=macos,.exe,.txt,.md",
+          "binary=new-api"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./new-api",
+    "work_dir": "{APPS_DIR}/newapi",
+    "env": {
+      "PORT": "3000",
+      "SQLITE_PATH": "./data/one-api.db",
+      "TZ": "Asia/Shanghai"
+    },
+    "ports": [3000],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:3000/api/status",
+      "timeout_seconds": 90,
+      "retry_interval_ms": 800
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:3000/",
+    "auto_open_webview": true,
+    "theme_color": "#2563EB"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 API 与管理面板监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 3000,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PORT"
+        }
+      },
+      {
+        "key": "tz",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "时区设置",
+        "description": "影响日志与账单统计所使用的时间时区",
+        "type": "string",
+        "default": "Asia/Shanghai",
+        "placeholder": "Asia/Shanghai",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "TZ"
+        }
+      },
+      {
+        "key": "memory_cache_enabled",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "启用内存缓存",
+        "description": "缓存渠道与令牌信息，显著降低 SQLite 磁盘 I/O 提升响应速度",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "MEMORY_CACHE_ENABLED"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制服务日志输出详细程度，排查问题时可切换为 debug",
+        "type": "select",
+        "default": "info",
+        "options": [
+          { "value": "info", "label": "info" },
+          { "value": "debug", "label": "debug" },
+          { "value": "warn", "label": "warn" },
+          { "value": "error", "label": "error" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "LOG_LEVEL"
+        }
+      },
+      {
+        "key": "session_secret",
+        "group": "高级设置",
+        "advanced": true,
+        "label": "会话加密密钥",
+        "description": "用于签发登录会话的固定密钥，留空则在启动时自动生成",
+        "type": "password",
+        "default": "",
+        "placeholder": "留空自动生成",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "SESSION_SECRET"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 .env 基础运行配置为默认值，SQLite 数据库与渠道数据不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 New API 的基础运行配置为默认值，data 目录中的数据库不会被删除。",
+        "reset_files": [".env"],
+        "values": {
+          "port": 3000,
+          "tz": "Asia/Shanghai",
+          "memory_cache_enabled": true,
+          "log_level": "info",
+          "session_secret": ""
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "SQLITE_PATH" },
+            "value": "./data/one-api.db"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "data",
+      ".env"
+    ]
+  }
+}

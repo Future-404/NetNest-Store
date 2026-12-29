@@ -1,0 +1,180 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "example-node-app",
+    "name": "Example Node App",
+    "version": "latest",
+    "author": "UpstreamAuthor",
+    "category": "实用工具",
+    "description": "一句话中文简介，说明该 Node.js 应用的核心用途",
+    "details": "详细的离线中文介绍，说明首次安装依赖体积、默认访问端口、初始配置方式与数据保存目录。",
+    "highlights": [
+      "亮点 1：核心功能说明",
+      "亮点 2：移动端本机运行与内存优化说明",
+      "亮点 3：数据持久化与一键备份迁移支持"
+    ],
+    "icon": "example-node-app.png",
+    "project_url": "https://github.com/owner/example-node-app",
+    "tags": ["NodeJS", "SelfHosted", "WebUI"]
+  },
+  "runtime": {
+    "type": "nodejs",
+    "version_req": ">=20.0.0",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "npm",
+    "repo": "example-node-app"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-example-node-app\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["example-node-app@latest", "--no-audit", "--no-fund"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f memory.conf ] || printf '1024\\n' > memory.conf\n[ -f .env ] || cat <<'EOF' > .env\nPORT=18080\nHOST=127.0.0.1\nLOG_LEVEL=info\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-example-node-app\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["example-node-app@latest", "--no-audit", "--no-fund"]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "set -a; [ -f .env ] && . ./.env; set +a; exec node ./node_modules/example-node-app/dist/index.js --host 127.0.0.1 --port \"${PORT:-18080}\"",
+    "work_dir": "{APPS_DIR}/example-node-app",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "18080",
+      "NODE_EXTRA_CA_CERTS": "/etc/ssl/certs/ca-certificates.crt"
+    },
+    "ports": [18080],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:18080/",
+      "timeout_seconds": 90,
+      "retry_interval_ms": 600
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:18080/",
+    "auto_open_webview": true,
+    "theme_color": "#2563EB"
+  },
+  "config": {
+    "port_field": "port",
+    "port_env_vars": ["PORT"],
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机访问端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 18080,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "PORT"
+        }
+      },
+      {
+        "key": "log_level",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "日志级别",
+        "description": "控制服务日志输出详细程度",
+        "type": "select",
+        "default": "info",
+        "options": [
+          { "value": "debug", "label": "DEBUG" },
+          { "value": "info", "label": "INFO" },
+          { "value": "warn", "label": "WARN" },
+          { "value": "error", "label": "ERROR" }
+        ],
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "LOG_LEVEL"
+        }
+      },
+      {
+        "key": "memory_limit_mb",
+        "group": "性能与维护",
+        "advanced": true,
+        "label": "Node.js 内存上限 (MB)",
+        "description": "限制最大堆内存（填 0 表示不限制），降低低内存设备闪退风险",
+        "type": "number",
+        "default": 1024,
+        "min": 0,
+        "max": 8192,
+        "target": {
+          "file": "memory.conf",
+          "format": "text"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置端口、日志级别与内存上限为默认值，应用数据不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置应用运行配置为默认值，data 目录中的用户数据不会被删除。",
+        "reset_files": [".env", "memory.conf"],
+        "values": {
+          "port": 18080,
+          "log_level": "info",
+          "memory_limit_mb": 1024
+        },
+        "extra_values": [
+          {
+            "target": { "file": ".env", "format": "env", "path": "HOST" },
+            "value": "127.0.0.1"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "data",
+      "memory.conf"
+    ]
+  }
+}

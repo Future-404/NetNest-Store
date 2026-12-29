@@ -1,0 +1,87 @@
+name: PR Manifest Check & Risk Summary
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run manifest validator & generate risk summary
+        id: validate
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git fetch origin "${GITHUB_BASE_REF}" --depth=1 || true
+          node scripts/validate.mjs \
+            --base-ref "origin/${GITHUB_BASE_REF}" \
+            --risk-summary risk-summary.md
+
+      - name: Publish risk summary to step summary
+        if: always() && hashFiles('risk-summary.md') != ''
+        run: cat risk-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update PR risk summary comment
+        if: always() && hashFiles('risk-summary.md') != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const body = fs.readFileSync("risk-summary.md", "utf8");
+            const marker = "<!-- netnest-store-risk-summary -->";
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            try {
+              const { data: comments } = await github.rest.issues.listComments({
+                owner,
+                repo,
+                issue_number,
+                per_page: 100,
+              });
+              const existing = comments.find(
+                (c) => c.user && c.user.type === "Bot" && c.body && c.body.includes(marker)
+              );
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner,
+                  repo,
+                  comment_id: existing.id,
+                  body,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number,
+                  body,
+                });
+              }
+            } catch (err) {
+              core.notice(
+                `Unable to post PR comment (expected for read-only fork PR tokens): ${err.message}`
+              );
+            }
+
+      - name: Enforce validation result
+        if: steps.validate.outcome != 'success'
+        run: |
+          echo "::error::Manifest validation failed. See logs and PR Risk Summary above."
+          exit 1

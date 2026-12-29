@@ -1,0 +1,628 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Future-404/NetNest-Store/main/schema/manifest.schema.json",
+  "title": "NetNest Local App Manifest",
+  "description": "Declarative application specification for the NetNest local Linux runtime engine.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "metadata",
+    "runtime",
+    "source",
+    "lifecycle",
+    "process"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1,
+      "examples": ["1.0"],
+      "description": "Manifest schema version string."
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "runtime": {
+      "$ref": "#/$defs/RuntimeConfig"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceConfig"
+    },
+    "lifecycle": {
+      "$ref": "#/$defs/LifecycleConfig"
+    },
+    "process": {
+      "$ref": "#/$defs/ProcessConfig"
+    },
+    "cli_wrappers": {
+      "type": "array",
+      "description": "Optional CLI entrypoints installed under /usr/local/bin/<name> while the app is installed.",
+      "items": {
+        "$ref": "#/$defs/CLIWrapperSpec"
+      }
+    },
+    "ui": {
+      "$ref": "#/$defs/UIConfig"
+    },
+    "config": {
+      "$ref": "#/$defs/ConfigSpec"
+    },
+    "config_schema": {
+      "type": "array",
+      "description": "Legacy simple configuration fields (prefer declarative `config`).",
+      "items": {
+        "$ref": "#/$defs/ConfigField"
+      }
+    },
+    "persistence": {
+      "$ref": "#/$defs/PersistenceConfig"
+    }
+  },
+  "$defs": {
+    "Metadata": {
+      "type": "object",
+      "required": ["id", "name", "category"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "description": "Unique lowercase app identifier matching the apps/<id>/ directory name."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display name shown in the store and desktop."
+        },
+        "version": {
+          "type": "string",
+          "description": "Version label (e.g. 'latest' or a pinned tag)."
+        },
+        "author": {
+          "type": "string",
+          "description": "Upstream project author or organization."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "examples": ["AIBOX", "AI接口", "实用工具"],
+          "description": "Store category label."
+        },
+        "description": {
+          "type": "string",
+          "description": "Concise one-line summary."
+        },
+        "details": {
+          "type": "string",
+          "description": "Offline detailed introduction shown on the app detail screen."
+        },
+        "highlights": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Key feature bullet points."
+        },
+        "icon": {
+          "type": "string",
+          "description": "Icon filename (typically '<id>.png')."
+        },
+        "project_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Upstream open-source project homepage or repository URL."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Searchable tags."
+        }
+      }
+    },
+    "RuntimeConfig": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["nodejs", "python", "binary", "go", "rust", "static"],
+          "description": "Target runtime environment provisioned on demand."
+        },
+        "version_req": {
+          "type": "string",
+          "description": "Optional runtime version constraint (e.g. '>=18.0.0', '>=24.16.0', '>=3.10')."
+        },
+        "apt_packages": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Optional Debian apt packages required inside the Linux container."
+        }
+      }
+    },
+    "SourceConfig": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["git", "archive", "binary_release", "npm"],
+          "description": "Upstream distribution source type."
+        },
+        "repo": {
+          "type": "string",
+          "description": "Git repository URL, GitHub 'owner/repo', or npm package name."
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch or tag name."
+        },
+        "archive_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Direct archive download URL when source.type is 'archive'."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "git" } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["repo"],
+            "properties": {
+              "repo": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "archive" } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["archive_url"],
+            "properties": {
+              "archive_url": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "LifecycleConfig": {
+      "type": "object",
+      "required": ["install_steps"],
+      "additionalProperties": false,
+      "properties": {
+        "install_steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Step" },
+          "description": "Ordered pipeline steps executed when installing the app."
+        },
+        "update_steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Step" },
+          "description": "Ordered pipeline steps executed when updating the app."
+        },
+        "uninstall_steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Step" },
+          "description": "Optional cleanup steps executed when uninstalling the app."
+        },
+        "hooks": {
+          "$ref": "#/$defs/HooksConfig"
+        }
+      }
+    },
+    "Step": {
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "git_clone",
+            "git_pull",
+            "npm_install",
+            "pip_install",
+            "github_release_install",
+            "download",
+            "extract",
+            "shell",
+            "copy",
+            "mkdir",
+            "write_file"
+          ],
+          "description": "Atomic lifecycle action name."
+        },
+        "args": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Action arguments (supports {WORK_DIR}, {APPS_DIR}, {DATA_DIR}, {APP_ID})."
+        }
+      }
+    },
+    "HooksConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "post_install": { "type": "string" },
+        "pre_start": { "type": "string" },
+        "post_stop": { "type": "string" },
+        "custom_script": { "type": "string" }
+      }
+    },
+    "ProcessConfig": {
+      "type": "object",
+      "required": ["command", "work_dir"],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shell command used to launch the supervised app process."
+        },
+        "work_dir": {
+          "type": "string",
+          "minLength": 1,
+          "examples": ["{APPS_DIR}/myapp"],
+          "description": "Working directory of the app (typically '{APPS_DIR}/<id>')."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Default environment variables passed to the process."
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "description": "Loopback TCP ports listened to by the app."
+        },
+        "health_check": {
+          "$ref": "#/$defs/HealthCheckConfig"
+        }
+      }
+    },
+    "HealthCheckConfig": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["http", "tcp"]
+        },
+        "url": {
+          "type": "string",
+          "description": "Loopback HTTP URL probed when type is 'http'."
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "TCP port probed when type is 'tcp'."
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retry_interval_ms": {
+          "type": "integer",
+          "minimum": 50
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "http" } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["url"],
+            "properties": {
+              "url": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "tcp" } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["port"],
+            "properties": {
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+            }
+          }
+        }
+      ]
+    },
+    "CLIWrapperSpec": {
+      "type": "object",
+      "required": ["name", "exec"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Executable name created under /usr/local/bin/<name>."
+        },
+        "entry": {
+          "type": "string",
+          "description": "Optional container file path checked for existence (available as {ENTRY})."
+        },
+        "exec": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Command argv executed with appended CLI arguments."
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": { "type": "string" },
+          "description": "Optional wrapper-specific environment defaults."
+        }
+      }
+    },
+    "UIConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "has_web_ui": { "type": "boolean" },
+        "web_entry": {
+          "type": "string",
+          "description": "Loopback WebUI entry URL (must target 127.0.0.1 or localhost)."
+        },
+        "auto_open_webview": { "type": "boolean" },
+        "theme_color": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+        }
+      }
+    },
+    "ConfigField": {
+      "type": "object",
+      "required": ["key", "label", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "type": {
+          "type": "string",
+          "enum": ["string", "number", "boolean", "select"]
+        },
+        "default": {},
+        "options": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "ConfigSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "port_field": {
+          "type": "string",
+          "description": "Key of the field in config.fields controlling the effective service port."
+        },
+        "port_env_vars": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "description": "Environment variable names automatically synchronized with the effective port."
+        },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DeclarativeConfigField" }
+        },
+        "presets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConfigPreset" }
+        },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConfigAction" }
+        }
+      }
+    },
+    "DeclarativeConfigField": {
+      "type": "object",
+      "required": ["key", "label", "type", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "group": { "type": "string" },
+        "advanced": { "type": "boolean" },
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["boolean", "number", "string", "password", "select"]
+        },
+        "default": {},
+        "min": { "type": "integer" },
+        "max": { "type": "integer" },
+        "placeholder": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConfigOption" }
+        },
+        "visible_when": { "$ref": "#/$defs/ConfigCondition" },
+        "target": { "$ref": "#/$defs/ConfigTarget" }
+      }
+    },
+    "ConfigOption": {
+      "type": "object",
+      "required": ["value", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {},
+        "label": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ConfigCondition": {
+      "type": "object",
+      "required": ["key", "equals"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "equals": {}
+      }
+    },
+    "ConfigTarget": {
+      "type": "object",
+      "required": ["file", "format"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative path inside app work_dir (must not start with '/' or escape via '..')."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["yaml", "json", "env", "text"]
+        },
+        "path": {
+          "type": "string",
+          "description": "Dot-path (yaml/json) or variable name (env). Required for yaml/json/env."
+        },
+        "value_prefix": {
+          "type": "string",
+          "description": "Optional prefix stripped on read and prepended on write (e.g. '127.0.0.1:')."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "format": { "enum": ["yaml", "json", "env"] }
+            },
+            "required": ["format"]
+          },
+          "then": {
+            "required": ["path"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "ConfigPreset": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "icon": { "type": "string" },
+        "style": { "type": "string" },
+        "confirm_message": { "type": "string" },
+        "values": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "extra_values": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConfigExtraWrite" }
+        },
+        "reset_files": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "prompt_fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PromptField" }
+        }
+      }
+    },
+    "ConfigExtraWrite": {
+      "type": "object",
+      "required": ["target", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/$defs/ConfigTarget" },
+        "value": {}
+      }
+    },
+    "ConfigAction": {
+      "type": "object",
+      "required": ["id", "label", "kind", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "icon": { "type": "string" },
+        "style": { "type": "string" },
+        "advanced": { "type": "boolean" },
+        "confirm_message": { "type": "string" },
+        "prompt_fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PromptField" }
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["exec"]
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "PromptField": {
+      "type": "object",
+      "required": ["key", "label", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "type": {
+          "type": "string",
+          "enum": ["string", "password", "number"]
+        },
+        "default": { "type": "string" },
+        "placeholder": { "type": "string" }
+      }
+    },
+    "PersistenceConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Relative paths inside app work_dir preserved during backups and migrations."
+        }
+      }
+    }
+  }
+}

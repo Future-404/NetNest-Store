@@ -1,0 +1,238 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "cliproxyapi",
+    "name": "CLIProxyAPI",
+    "version": "latest",
+    "author": "router-for-me",
+    "category": "AI接口",
+    "description": "基于 Go 的多协议 AI CLI 代理中转服务，支持 OAuth 多凭据管理与内置 WebUI 控制面板",
+    "details": "CLIProxyAPI 是基于 Go 的多协议 AI CLI 代理中转网关，可将各类 AI 编程工具的 OAuth 或 API 凭据统一聚合为标准本地接口。单二进制免依赖部署，内置 Web 管理后台（默认路径 /management.html，初始管理密钥 admin123），方便在手机端集中管理多组凭据与路由策略。适合作为本机统一的模型路由层供聊天前端或编码工具调用。",
+    "highlights": [
+      "支持多协议 AI CLI 凭据统一聚合与标准 API 转发",
+      "Go 原生单二进制运行，启动快速且无需额外运行时",
+      "内置 WebUI 控制面板，支持轮询、加权与优先填满调度",
+      "支持内存用量统计汇总与 OAuth 凭据目录完整备份"
+    ],
+    "icon": "cliproxyapi.png",
+    "project_url": "https://github.com/router-for-me/CLIProxyAPI",
+    "tags": ["AI", "API", "Router", "Go"]
+  },
+  "runtime": {
+    "type": "binary",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "binary_release",
+    "repo": "router-for-me/CLIProxyAPI"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=CLIProxyAPI_*_linux_{uarch}_no-plugin.tar.gz",
+          "binary=cli-proxy-api"
+        ]
+      },
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/auth"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f config.yaml ] || cat <<'EOF' > config.yaml\nconfig-version: 8\nserver:\n  host: \"127.0.0.1\"\n  port: 8317\nmanagement:\n  allow-remote: false\n  secret-key: \"admin123\"\n  disable-control-panel: false\noauth:\n  auth-dir: \"./auth\"\nrouting:\n  strategy: \"round-robin\"\nobservability:\n  logs:\n    debug: false\n    logging-to-file: false\n  usage:\n    usage-statistics-enabled: false\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "github_release_install",
+        "args": [
+          "asset=CLIProxyAPI_*_linux_{uarch}_no-plugin.tar.gz",
+          "binary=cli-proxy-api"
+        ]
+      }
+    ],
+    "uninstall_steps": [],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "./cli-proxy-api",
+    "work_dir": "{APPS_DIR}/cliproxyapi",
+    "ports": [8317],
+    "health_check": {
+      "type": "tcp",
+      "port": 8317,
+      "timeout_seconds": 60,
+      "retry_interval_ms": 500
+    }
+  },
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:8317/management.html",
+    "auto_open_webview": true,
+    "theme_color": "#0D9488"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 API 与控制面板监听端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 8317,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "server.port"
+        }
+      },
+      {
+        "key": "management_secret_key",
+        "group": "管理控制台",
+        "advanced": false,
+        "label": "管理后台密钥",
+        "description": "登录 WebUI 控制面板（/management.html）所需密钥，启动后程序会自动加密保存",
+        "type": "password",
+        "default": "admin123",
+        "placeholder": "默认 admin123",
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "management.secret-key"
+        }
+      },
+      {
+        "key": "disable_control_panel",
+        "group": "管理控制台",
+        "advanced": false,
+        "label": "禁用内置 WebUI 面板",
+        "description": "开启后关闭 /management.html 网页控制台，仅保留 API 接口服务",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "management.disable-control-panel"
+        }
+      },
+      {
+        "key": "routing_strategy",
+        "group": "路由与统计",
+        "advanced": true,
+        "label": "多凭据调度策略",
+        "description": "多组上游 OAuth/API 凭据同时可用时的请求路由方式",
+        "type": "select",
+        "default": "round-robin",
+        "options": [
+          { "value": "round-robin", "label": "轮询分配 (round-robin)" },
+          { "value": "weighted-round-robin", "label": "加权轮询 (weighted-round-robin)" },
+          { "value": "fill-first", "label": "优先填满 (fill-first)" }
+        ],
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "routing.strategy"
+        }
+      },
+      {
+        "key": "usage_statistics_enabled",
+        "group": "路由与统计",
+        "advanced": true,
+        "label": "启用用量统计聚合",
+        "description": "在内存中汇总接口请求与 Token 用量以供管理面板展示",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "observability.usage.usage-statistics-enabled"
+        }
+      },
+      {
+        "key": "debug",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "调试日志模式",
+        "description": "输出更详细的运行与请求调试信息",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "observability.logs.debug"
+        }
+      },
+      {
+        "key": "logging_to_file",
+        "group": "日志与调试",
+        "advanced": true,
+        "label": "写入日志文件",
+        "description": "将运行日志同步落盘至轮转日志文件",
+        "type": "boolean",
+        "default": false,
+        "target": {
+          "file": "config.yaml",
+          "format": "yaml",
+          "path": "observability.logs.logging-to-file"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置 config.yaml 为默认配置（端口 8317，管理密钥 admin123），已授权的 OAuth 凭据不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 CLIProxyAPI 配置文件为默认值，auth 目录中的凭据不会被删除。",
+        "reset_files": ["config.yaml"],
+        "values": {
+          "port": 8317,
+          "management_secret_key": "admin123",
+          "disable_control_panel": false,
+          "routing_strategy": "round-robin",
+          "usage_statistics_enabled": false,
+          "debug": false,
+          "logging_to_file": false
+        },
+        "extra_values": [
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "config-version" },
+            "value": 8
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "server.host" },
+            "value": "127.0.0.1"
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "management.allow-remote" },
+            "value": false
+          },
+          {
+            "target": { "file": "config.yaml", "format": "yaml", "path": "oauth.auth-dir" },
+            "value": "./auth"
+          }
+        ]
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      "config.yaml",
+      "auth"
+    ]
+  }
+}

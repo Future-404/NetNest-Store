@@ -1,0 +1,202 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "id": "codexmobile",
+    "name": "Codex Mobile",
+    "version": "latest",
+    "author": "friuns2",
+    "category": "AIBOX",
+    "description": "专为移动端与无头环境打造的 Codex Web UI 交互界面，基于预编译 codexapp 包免构建秒速部署",
+    "details": "Codex Mobile 是专为移动端与无头环境优化的 Codex Web 交互界面，基于预编译 codexapp 包直接安装，无需在手机上进行耗时编译。默认以本机免登录模式启动，打开页面即可在内置工作区浏览代码、执行终端任务并与模型协作开发。可在应用配置中自定义默认工作目录与 Node.js 内存上限，适合随时随地轻量编码与调试。",
+    "highlights": [
+      "专为手机屏幕触控优化的 Codex Web 编程交互界面",
+      "基于预编译 npm 包直接安装，免去移动端构建耗时",
+      "默认免登录快速启动，支持自定义项目工作目录与内存上限",
+      "工作区代码、配置与账号数据支持一键备份恢复"
+    ],
+    "icon": "codexmobile.png",
+    "project_url": "https://github.com/friuns2/codex-web-ui",
+    "tags": ["AI", "Codex", "Coding", "WebUI", "NodeJS"]
+  },
+  "runtime": {
+    "type": "nodejs",
+    "version_req": ">=18.0.0",
+    "apt_packages": []
+  },
+  "source": {
+    "type": "npm",
+    "repo": "codexapp"
+  },
+  "lifecycle": {
+    "install_steps": [
+      {
+        "action": "mkdir",
+        "args": ["{WORK_DIR}/data", "{WORK_DIR}/workspace"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-codexmobile\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["codexapp@latest", "@openai/codex@latest", "--no-audit", "--no-fund"]
+      },
+      {
+        "action": "shell",
+        "args": [
+          "[ -f .env ] || cat <<'EOF' > .env\nCM_PORT=18923\nCM_SKIP_LOGIN=true\nCM_WORKSPACE_DIR=\nEOF"
+        ]
+      }
+    ],
+    "update_steps": [
+      {
+        "action": "shell",
+        "args": [
+          "[ -f package.json ] || printf '{\"name\":\"netnest-codexmobile\",\"private\":true}\\n' > package.json"
+        ]
+      },
+      {
+        "action": "npm_install",
+        "args": ["codexapp@latest", "@openai/codex@latest", "--no-audit", "--no-fund"]
+      }
+    ],
+    "uninstall_steps": [
+      {
+        "action": "shell",
+        "args": ["rm -f /usr/local/bin/codex"]
+      }
+    ],
+    "hooks": {
+      "post_install": "",
+      "pre_start": "",
+      "post_stop": "",
+      "custom_script": ""
+    }
+  },
+  "process": {
+    "command": "APP_DIR=\"$PWD\"; export PATH=\"$APP_DIR/node_modules/.bin:$PATH\"; set -a; [ -f \"$APP_DIR/.env\" ] && . \"$APP_DIR/.env\"; set +a; export CODEX_HOME=\"${CODEX_HOME:-$APP_DIR/data}\"; mkdir -p \"$CODEX_HOME\" \"$APP_DIR/workspace\"; if [ -n \"$CM_WORKSPACE_DIR\" ] && [ -d \"$CM_WORKSPACE_DIR\" ]; then cd \"$CM_WORKSPACE_DIR\"; fi; ARGS=\"--port ${CM_PORT:-18923} --no-open --no-tunnel\"; [ \"${CM_SKIP_LOGIN:-true}\" = \"true\" ] && ARGS=\"$ARGS --no-login\"; exec node \"$APP_DIR/node_modules/codexapp/dist-cli/index.js\" $ARGS",
+    "work_dir": "{APPS_DIR}/codexmobile",
+    "env": {
+      "NODE_ENV": "production"
+    },
+    "ports": [18923],
+    "health_check": {
+      "type": "http",
+      "url": "http://127.0.0.1:18923/",
+      "timeout_seconds": 120,
+      "retry_interval_ms": 600
+    }
+  },
+  "cli_wrappers": [
+    {
+      "name": "codex",
+      "entry": "{WORK_DIR}/node_modules/@openai/codex/bin/codex.js",
+      "env": {
+        "CODEX_HOME": "{WORK_DIR}/data"
+      },
+      "exec": ["node", "{ENTRY}"]
+    }
+  ],
+  "ui": {
+    "has_web_ui": true,
+    "web_entry": "http://127.0.0.1:18923/",
+    "auto_open_webview": true,
+    "theme_color": "#10A37F"
+  },
+  "config": {
+    "port_field": "port",
+    "fields": [
+      {
+        "key": "port",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "服务端口",
+        "description": "本机 Web UI 访问端口，修改后需重启应用生效",
+        "type": "number",
+        "default": 18923,
+        "min": 1024,
+        "max": 65535,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "CM_PORT"
+        }
+      },
+      {
+        "key": "skip_login",
+        "group": "基础运行",
+        "advanced": false,
+        "label": "免登录启动 (--no-login)",
+        "description": "跳过启动时强制执行的 codex login，适合自定义网关或已导入凭证的场景",
+        "type": "boolean",
+        "default": true,
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "CM_SKIP_LOGIN"
+        }
+      },
+      {
+        "key": "workspace_dir",
+        "group": "工作区",
+        "advanced": false,
+        "label": "默认工作目录",
+        "description": "指定启动后的默认项目工作路径，留空则使用应用内置工作区",
+        "type": "string",
+        "default": "",
+        "placeholder": "留空使用默认工作区",
+        "target": {
+          "file": ".env",
+          "format": "env",
+          "path": "CM_WORKSPACE_DIR"
+        }
+      },
+      {
+        "key": "memory_limit_mb",
+        "group": "性能与内存",
+        "advanced": true,
+        "label": "Node.js 内存上限",
+        "description": "限制最大堆内存，降低低内存设备闪退风险",
+        "type": "select",
+        "default": 0,
+        "options": [
+          { "value": 0, "label": "默认" },
+          { "value": 1024, "label": "1 GB" },
+          { "value": 2048, "label": "2 GB" },
+          { "value": 4096, "label": "4 GB" }
+        ],
+        "target": {
+          "file": "memory.conf",
+          "format": "text"
+        }
+      }
+    ],
+    "presets": [
+      {
+        "id": "reset",
+        "label": "恢复默认",
+        "description": "重置端口与运行参数为默认值，工作区与已导入账号数据不会丢失",
+        "icon": "restore",
+        "style": "warning",
+        "confirm_message": "将重置 Codex Mobile 的运行配置为默认值，工作区项目与账号数据不会丢失。",
+        "reset_files": [".env", "memory.conf"],
+        "values": {
+          "port": 18923,
+          "skip_login": true,
+          "workspace_dir": "",
+          "memory_limit_mb": 0
+        }
+      }
+    ]
+  },
+  "persistence": {
+    "paths": [
+      ".env",
+      "data",
+      "workspace",
+      "memory.conf"
+    ]
+  }
+}
